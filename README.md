@@ -46,6 +46,7 @@ Current list of implemented sources:
 - [Dzen](https://dzen.ru) (channels; video is not resolved)
 - [LinkedIn](https://www.linkedin.com) (public company and profile pages, no pagination; auth wall yields no data)
 - [Mastodon](https://joinmastodon.org) (any instance)
+- [SoundCloud](https://soundcloud.com) (user tracks; `client_id` is discovered at runtime; audio resolves to a progressive mp3 or HLS stream, `SNIP` tracks are 30 s previews)
 - RSS / Atom feeds (any site)
 
 # A note on proxies
@@ -181,6 +182,7 @@ As mentioned before, the provider implementation list is:
 - [LinkedinSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/linkedin/LinkedinSkraper.kt)
 - [HabrSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/habr/HabrSkraper.kt)
 - [DzenSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/dzen/DzenSkraper.kt)
+- [SoundCloudSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/soundcloud/SoundCloudSkraper.kt)
 - [RssSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rss/RssSkraper.kt)
 
 After that usage as simple as is:
