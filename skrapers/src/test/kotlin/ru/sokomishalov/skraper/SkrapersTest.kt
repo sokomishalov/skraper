@@ -40,6 +40,8 @@ import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
 import ru.sokomishalov.skraper.provider.facebook.FacebookSkraper
+import ru.sokomishalov.skraper.provider.mastodon.MastodonSkraper
+import ru.sokomishalov.skraper.provider.tiktok.TikTokSkraper
 import java.time.Duration
 
 /**
@@ -176,6 +178,14 @@ class SkrapersTest {
             Skrapers.buildConfiguredClient(SkraperClientConfig(proxy = proxyHttp), 2, spiClient)
         }
         assertTrue(error.message!!.contains(StubClient::class.java.name), error.message)
+    }
+
+    @Test
+    fun `Specific providers win over Mastodon`() {
+        // the registration order (Mastodon second-to-last) is what makes specific hosts win; uses the default providers, nothing is mutated
+        assertTrue(Skrapers.findSuitable("https://www.tiktok.com/@nasa") is TikTokSkraper)
+        // TODO(Task 25): assert findSuitable("https://www.threads.com/@zuck") is ThreadsSkraper once it lands
+        assertTrue(Skrapers.findSuitable("https://mastodon.social/@Gargron") is MastodonSkraper)
     }
 
     private inline fun withProviders(providers: List<Skraper>, block: () -> Unit) {
