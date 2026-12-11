@@ -57,6 +57,7 @@ import ru.sokomishalov.skraper.provider.rutube.RutubeSkraper
 import ru.sokomishalov.skraper.provider.substack.SubstackSkraper
 import ru.sokomishalov.skraper.provider.reddit.RedditSkraper
 import ru.sokomishalov.skraper.provider.telegram.TelegramSkraper
+import ru.sokomishalov.skraper.provider.threads.ThreadsSkraper
 import ru.sokomishalov.skraper.provider.tiktok.TikTokSkraper
 import ru.sokomishalov.skraper.provider.tumblr.TumblrSkraper
 import ru.sokomishalov.skraper.provider.twitch.TwitchSkraper
@@ -321,6 +322,7 @@ object Skrapers {
             LinkedinSkraper(client),
             SoundCloudSkraper(client),
             WeiboSkraper(client),
+            ThreadsSkraper(client),
             MastodonSkraper(client),
             RssSkraper(client),
         )
