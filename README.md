@@ -46,8 +46,11 @@ ban IP addresses which produce suspicious traffic. A high-quality proxy (especia
 reluctant to ban mobile carrier IP ranges since thousands of real users share the same address) is essential for any
 serious scraping workload, otherwise sooner or later your requests will start failing.
 
-I highly recommend [mobileproxy.space](https://mobileproxy.space/?p=269737) for this purpose — reliable mobile proxies
-with rotating IPs, wide geo coverage and a convenient API, they work great in tandem with skraper.
+I highly recommend these providers, they work great in tandem with skraper:
+
+- [mobileproxy.space](https://mobileproxy.space/?p=269737) — reliable mobile proxies with rotating IPs, wide geo
+  coverage and a convenient API
+- [proxys.io](https://proxys.io/?refid=461044) — affordable private IPv4/IPv6 and mobile proxies in many countries
 
 # Bugs
 
