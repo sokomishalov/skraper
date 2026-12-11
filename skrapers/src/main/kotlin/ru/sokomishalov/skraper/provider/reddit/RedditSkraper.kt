@@ -17,7 +17,6 @@
 
 package ru.sokomishalov.skraper.provider.reddit
 
-import com.fasterxml.jackson.databind.JsonNode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
@@ -31,10 +30,7 @@ import ru.sokomishalov.skraper.internal.consts.DEFAULT_POSTS_BATCH
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
 import ru.sokomishalov.skraper.internal.net.host
 import ru.sokomishalov.skraper.internal.net.path
-import ru.sokomishalov.skraper.internal.number.div
-import ru.sokomishalov.skraper.internal.serialization.*
 import ru.sokomishalov.skraper.model.*
-import java.time.Instant
 
 open class RedditSkraper @JvmOverloads constructor(
     override val client: SkraperClient = Skrapers.client
@@ -54,26 +50,13 @@ open class RedditSkraper @JvmOverloads constructor(
                 )
             )
 
-            val rawPosts = response
-                ?.getFirstByPath("data.children", "0.data.children")
-                ?.mapNotNull { it["data"] }
+            val posts = RedditParser.parsePosts(response)
 
-            if (rawPosts.isNullOrEmpty()) break
+            if (posts.isEmpty()) break
 
-            emitBatch(rawPosts) {
-                Post(
-                    id = getString("id").orEmpty(),
-                    text = extractText(),
-                    publishedAt = getLong("created_utc")?.let { Instant.ofEpochSecond(it) },
-                    statistics = PostStatistics(
-                        likes = getInt("score"),
-                        comments = getInt("num_comments"),
-                    ),
-                    media = extractPostMediaItems()
-                )
-            }
+            emitBatch(posts) { this }
 
-            nextPage = response.getString("data.after")
+            nextPage = RedditParser.parseNextCursor(response)
         }
     }
 
@@ -87,24 +70,7 @@ open class RedditSkraper @JvmOverloads constructor(
 
         val isUser = path.removePrefix("/").startsWith("u")
 
-        return response?.get("data")?.run {
-            when {
-                isUser -> PageInfo(
-                    nick = getString("subreddit.display_name_prefixed"),
-                    name = getString("subreddit.display_name"),
-                    description = getString("subreddit.public_description"),
-                    avatar = getString("subreddit.icon_img")?.toImage(),
-                    cover = getString("subreddit.banner_img")?.toImage()
-                )
-                else -> PageInfo(
-                    nick = getString("display_name_prefixed"),
-                    name = getString("display_name"),
-                    description = getString("public_description"),
-                    avatar = getString("icon_img")?.toImage(),
-                    cover = getString("banner_background_image")?.toImage()
-                )
-            }
-        }
+        return RedditParser.parsePageInfo(response, isUser)
     }
 
     override fun supports(url: String): Boolean {
@@ -122,38 +88,6 @@ open class RedditSkraper @JvmOverloads constructor(
                     ?: media
             }
             else -> media
-        }
-    }
-
-    private fun JsonNode.extractText(): String {
-        return listOf(getString("title"), getString("selftext"))
-            .filterNot { s -> s.isNullOrEmpty() }
-            .joinToString("\n")
-    }
-
-    private fun JsonNode.extractPostMediaItems(): List<Media> {
-        val previewMedia = getByPath("preview.images")
-            ?.toList()
-            .orEmpty()
-            .mapNotNull {
-                it.get("source")?.let { source ->
-                    Image(
-                        url = source.getString("url").orEmpty().replace("&amp;", "&"),
-                        aspectRatio = source.getDouble("width") / source.getDouble("height")
-                    )
-                }
-            }
-
-        val isVideo = this["media"].isEmpty.not()
-        return when {
-            isVideo -> listOf(
-                Video(
-                    url = getString("url").orEmpty(),
-                    aspectRatio = previewMedia.firstOrNull()?.aspectRatio,
-                    thumbnail = previewMedia.firstOrNull()
-                )
-            )
-            else -> previewMedia
         }
     }
 

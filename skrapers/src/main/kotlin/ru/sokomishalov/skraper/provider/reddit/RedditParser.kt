@@ -1,0 +1,111 @@
+/*
+ * Copyright (c) 2019-present Mikhael Sokolov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package ru.sokomishalov.skraper.provider.reddit
+
+import com.fasterxml.jackson.databind.JsonNode
+import ru.sokomishalov.skraper.internal.number.div
+import ru.sokomishalov.skraper.internal.serialization.*
+import ru.sokomishalov.skraper.model.*
+import java.time.Instant
+
+/**
+ * Pure mapping of Reddit listing/about JSON to skraper models.
+ */
+internal object RedditParser {
+
+    private const val WWW_URL = "https://www.reddit.com"
+
+    fun parsePosts(response: JsonNode?): List<Post> {
+        return response
+            ?.getFirstByPath("data.children", "0.data.children")
+            ?.mapNotNull { it["data"] }
+            .orEmpty()
+            .map { it.toPost() }
+    }
+
+    fun parseNextCursor(response: JsonNode?): String? {
+        return response?.getString("data.after")
+    }
+
+    fun parsePageInfo(response: JsonNode?, isUser: Boolean): PageInfo? {
+        return response?.get("data")?.run {
+            when {
+                isUser -> PageInfo(
+                    nick = getString("subreddit.display_name_prefixed"),
+                    name = getString("subreddit.display_name"),
+                    description = getString("subreddit.public_description"),
+                    avatar = getString("subreddit.icon_img")?.toImage(),
+                    cover = getString("subreddit.banner_img")?.toImage()
+                )
+                else -> PageInfo(
+                    nick = getString("display_name_prefixed"),
+                    name = getString("display_name"),
+                    description = getString("public_description"),
+                    avatar = getString("icon_img")?.toImage(),
+                    cover = getString("banner_background_image")?.toImage()
+                )
+            }
+        }
+    }
+
+    private fun JsonNode.toPost(): Post {
+        val author = getString("author")
+        return Post(
+            id = getString("id").orEmpty(),
+            text = extractText(),
+            publishedAt = getLong("created_utc")?.let { Instant.ofEpochSecond(it) },
+            statistics = PostStatistics(
+                likes = getInt("score"),
+                comments = getInt("num_comments"),
+            ),
+            media = extractPostMediaItems(),
+            url = getString("permalink")?.let { WWW_URL + it },
+            author = author?.let { Author(nick = it, url = "$WWW_URL/user/$it") }
+        )
+    }
+
+    private fun JsonNode.extractText(): String {
+        return listOf(getString("title"), getString("selftext"))
+            .filterNot { s -> s.isNullOrEmpty() }
+            .joinToString("\n")
+    }
+
+    private fun JsonNode.extractPostMediaItems(): List<Media> {
+        val previewMedia = getByPath("preview.images")
+            ?.toList()
+            .orEmpty()
+            .mapNotNull {
+                it.get("source")?.let { source ->
+                    Image(
+                        url = source.getString("url").orEmpty().replace("&amp;", "&"),
+                        aspectRatio = source.getDouble("width") / source.getDouble("height")
+                    )
+                }
+            }
+
+        val isVideo = this["media"].isEmpty.not()
+        return when {
+            isVideo -> listOf(
+                Video(
+                    url = getString("url").orEmpty(),
+                    aspectRatio = previewMedia.firstOrNull()?.aspectRatio,
+                    thumbnail = previewMedia.firstOrNull()
+                )
+            )
+            else -> previewMedia
+        }
+    }
+}

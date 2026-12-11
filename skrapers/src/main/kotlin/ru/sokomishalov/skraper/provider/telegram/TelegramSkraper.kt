@@ -23,20 +23,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
 import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.jsoup.*
 import ru.sokomishalov.skraper.internal.net.host
 import ru.sokomishalov.skraper.internal.net.path
 import ru.sokomishalov.skraper.model.*
-import java.time.Duration
-import java.time.Instant
-import java.time.ZonedDateTime
 
 /**
  * @author sokomishalov
@@ -52,33 +47,11 @@ open class TelegramSkraper @JvmOverloads constructor(
             val document = fetchDocument(nextPath)
 
             val cursorId = nextPath.substringAfterLast("/").toLongOrNull()
-            val postsNodes = document
-                ?.getFirstElementByTag("main")
-                ?.getElementsByClass("tgme_widget_message")
-                ?.toList()
-                ?.filter {
-                    val id = it.extractId().substringAfterLast("/").toLongOrNull()
-                    if (id != null && cursorId != null) cursorId >= id else true
-                }
-                ?.reversed()
+            val nextCursor = TelegramParser.parseNextCursor(document, cursorId) ?: break
 
-            if (postsNodes.isNullOrEmpty()) break
+            emitBatch(TelegramParser.parsePosts(document, cursorId)) { this }
 
-            val rawPosts = postsNodes.dropLast(1)
-
-            emitBatch(rawPosts) {
-                Post(
-                    id = extractId(),
-                    text = extractText(),
-                    statistics = PostStatistics(
-                        views = extractViewsCount(),
-                    ),
-                    publishedAt = extractPublishedAt(),
-                    media = extractMedia()
-                )
-            }
-
-            nextPath = "/s${postsNodes.lastOrNull()?.extractId()}"
+            nextPath = "/s$nextCursor"
         }
     }
 
@@ -86,17 +59,7 @@ open class TelegramSkraper @JvmOverloads constructor(
         val fixedPath = if (path.startsWith("/s/")) path.removePrefix("/s") else path
         val document = fetchDocument(fixedPath)
 
-        return document?.run {
-            PageInfo(
-                nick = title().substringAfterLast("@"),
-                name = getFirstElementByClass("tgme_page_title")?.getFirstElementByTag("span")?.wholeText(),
-                description = getFirstElementByClass("tgme_page_description")?.wholeText(),
-                statistics = PageStatistics(
-                    followers = getFirstElementByClass("tgme_page_extra")?.ownText()?.substringBeforeLast(" members")?.replace(" ", "")?.toIntOrNull(),
-                ),
-                avatar = getFirstElementByClass("tgme_page_photo_image")?.attr("src")?.toImage()
-            )
-        }
+        return TelegramParser.parsePageInfo(document)
     }
 
     override fun supports(url: String): Boolean {
@@ -112,93 +75,6 @@ open class TelegramSkraper @JvmOverloads constructor(
             }
             else -> media
         }
-    }
-
-    private fun Element.extractId(): String {
-        return "/" + attr("data-post").orEmpty()
-    }
-
-    private fun Element.extractText(): String {
-        return getFirstElementByClass("tgme_widget_message_text")
-            ?.wholeText()
-            .orEmpty()
-    }
-
-    private fun Element.extractViewsCount(): Int? {
-        return getFirstElementByClass("tgme_widget_message_views")
-            ?.ownText()
-            ?.run {
-                when {
-                    endsWith("K", ignoreCase = true) -> replace("K", "").substringBeforeLast(".").toIntOrNull()?.times(1_000)
-                    endsWith("M", ignoreCase = true) -> replace("M", "").substringBeforeLast(".").toIntOrNull()?.times(1_000_000)
-                    endsWith("B", ignoreCase = true) -> replace("B", "").substringBeforeLast(".").toIntOrNull()?.times(1_000_000_000)
-                    else -> substringBeforeLast(".").toIntOrNull()
-                }
-            }
-    }
-
-    private fun String.extractDuration(): Duration {
-        return this
-            .trim()
-            .split(":")
-            .map { it.toLongOrNull() }
-            .run {
-                val hours = getOrNull(0) ?: 0L
-                val minutes = getOrNull(1) ?: 0L
-                val seconds = getOrNull(2) ?: 0L
-
-                Duration.ofSeconds(seconds) + Duration.ofMinutes(minutes) + Duration.ofHours(hours)
-            }
-    }
-
-    private fun Element.extractPublishedAt(): Instant? {
-        return getFirstElementByAttribute("datetime")
-            ?.attr("datetime")
-            ?.let { ZonedDateTime.parse(it).toInstant() }
-    }
-
-    private fun Element.extractMedia(): List<Media> {
-        val videoNode = getFirstElementByClass("tgme_widget_message_video_player")
-        val videoUrlNode = videoNode?.getFirstElementByTag("video")
-        val imageNode = getFirstElementByClass("tgme_widget_message_photo_wrap")
-        return when {
-            videoUrlNode != null -> {
-                val aspectRatio = videoNode.attr("data-ratio")
-                    .toDoubleOrNull()
-                    ?: getFirstElementByClass("tgme_widget_message_video_wrap")
-                        ?.calculatePaddingTopAspectRatio()
-
-                listOf(Video(
-                    url = videoUrlNode.attr("src").orEmpty(),
-                    aspectRatio = aspectRatio,
-                    duration = getFirstElementByClass("message_video_duration")?.ownText()?.extractDuration(),
-                    thumbnail = videoNode.getFirstElementByClass("tgme_widget_message_video_thumb")?.let {
-                        Image(
-                            url = it.getBackgroundImageUrl(),
-                            aspectRatio = aspectRatio
-                        )
-                    }
-                ))
-            }
-            imageNode != null -> {
-                listOf(
-                    Image(
-                        url = imageNode.getBackgroundImageUrl(),
-                        aspectRatio = getFirstElementByClass("tgme_widget_message_photo")?.calculatePaddingTopAspectRatio()
-                    )
-                )
-            }
-            else -> {
-                emptyList()
-            }
-        }
-    }
-
-    private fun Element.calculatePaddingTopAspectRatio(): Double? {
-        return getStyle("padding-top")
-            ?.removeSuffix("%")
-            ?.toDoubleOrNull()
-            ?.let { 100 / it }
     }
 
     private suspend fun fetchDocument(path: String): Document? {

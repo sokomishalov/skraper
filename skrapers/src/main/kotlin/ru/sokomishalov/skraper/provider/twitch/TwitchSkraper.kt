@@ -19,7 +19,6 @@ package ru.sokomishalov.skraper.provider.twitch
 
 import com.fasterxml.jackson.databind.JsonNode
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
@@ -32,9 +31,6 @@ import ru.sokomishalov.skraper.internal.net.host
 import ru.sokomishalov.skraper.internal.serialization.*
 import ru.sokomishalov.skraper.internal.string.unescapeUrl
 import ru.sokomishalov.skraper.model.*
-import java.time.Duration
-import java.time.Instant
-import java.time.format.DateTimeFormatter.ISO_DATE_TIME
 import kotlin.text.Charsets.UTF_8
 
 /**
@@ -51,71 +47,26 @@ open class TwitchSkraper @JvmOverloads constructor(
         val isClipsPath = "/clips" in path
         val isVideoPath = "/videos" in path
 
-        when {
+        val posts = when {
             isGamePath -> {
                 val game = path.extractGameFromPath()
-
                 when {
-                    isClipsPath -> {
-                        val json = getGame(
-                            game = game,
-                            clientId = clientId
-                        )
-                        val clipNodes = json
-                            ?.getFirstByPath("data.game.clips.edges")
-                            ?.mapNotNull { it["node"] }
-                            .orEmpty()
-
-                        emitClipPosts(clipNodes)
-                    }
-                    isVideoPath -> {
-                        val json = getGame(
-                            game = game,
-                            clientId = clientId
-                        )
-
-                        val videoNodes = json
-                            ?.getFirstByPath("data.game.videos.edges")
-                            ?.mapNotNull { it["node"] }
-                            .orEmpty()
-
-                        emitVideoPosts(videoNodes)
-                    }
+                    isClipsPath -> TwitchParser.parseGameClips(getGame(game = game, clientId = clientId))
+                    isVideoPath -> TwitchParser.parseGameVideos(getGame(game = game, clientId = clientId))
+                    else -> emptyList()
                 }
             }
             else -> {
                 val username = path.extractChannelFromPath()
-
                 when {
-                    isClipsPath -> {
-                        val json = getUser(
-                            username = username,
-                            clientId = clientId
-                        )
-
-                        val clipNodes = json
-                            ?.getByPath("data.user.clips.edges")
-                            ?.mapNotNull { it["node"] }
-                            .orEmpty()
-
-                        emitClipPosts(clipNodes)
-                    }
-                    isVideoPath -> {
-                        val json = getUser(
-                            username = username,
-                            clientId = clientId
-                        )
-
-                        val videoNodes = json
-                            ?.getByPath("data.user.videos.edges")
-                            ?.mapNotNull { it["node"] }
-                            .orEmpty()
-
-                        emitVideoPosts(videoNodes)
-                    }
+                    isClipsPath -> TwitchParser.parseUserClips(getUser(username = username, clientId = clientId))
+                    isVideoPath -> TwitchParser.parseUserVideos(getUser(username = username, clientId = clientId))
+                    else -> emptyList()
                 }
             }
         }
+
+        emitBatch(posts) { this }
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
@@ -123,45 +74,8 @@ open class TwitchSkraper @JvmOverloads constructor(
 
         val isGamePath = path.removePrefix("/").startsWith("directory/game")
         return when {
-            isGamePath -> {
-                val game = path.extractGameFromPath()
-                val json = getGame(
-                    game = game,
-                    clientId = clientId
-                )
-
-                json?.getByPath("data.game")?.run {
-                    PageInfo(
-                        nick = getString("name"),
-                        name = getString("displayName"),
-                        statistics = PageStatistics(
-                            followers = getInt("followersCount"),
-                        ),
-                        avatar = getString("avatarURL")?.toImage(),
-                        cover = getString("coverURL")?.toImage()
-                    )
-                }
-            }
-            else -> {
-                val username = path.extractChannelFromPath()
-                val json = getUser(
-                    username = username,
-                    clientId = clientId
-                )
-
-                json?.run {
-                    PageInfo(
-                        nick = getString("data.user.login"),
-                        name = getString("data.user.displayName"),
-                        statistics = PageStatistics(
-                            followers = getInt("data.user.followers.totalCount"),
-                            posts = getInt("data.user.videos.totalCount"),
-                        ),
-                        avatar = getString("data.user.profileImageURL")?.toImage(),
-                        cover = getString("data.user.bannerImageURL")?.toImage()
-                    )
-                }
-            }
+            isGamePath -> TwitchParser.parseGameInfo(getGame(game = path.extractGameFromPath(), clientId = clientId))
+            else -> TwitchParser.parseUserInfo(getUser(username = path.extractChannelFromPath(), clientId = clientId))
         }
     }
 
@@ -255,40 +169,6 @@ open class TwitchSkraper @JvmOverloads constructor(
     private fun String.extractClipSlugFromPath(): String {
         return substringAfterLast("/clip/")
             .substringBefore("?")
-    }
-
-    private suspend fun FlowCollector<Post>.emitVideoPosts(rawPosts: List<JsonNode>) {
-        emitBatch(rawPosts) {
-            Post(
-                id = getString("id").orEmpty(),
-                text = getString("title"),
-                publishedAt = getString("publishedAt")?.let { ISO_DATE_TIME.parse(it, Instant::from) },
-                statistics = PostStatistics(
-                    views = getInt("viewCount"),
-                ),
-                media = listOf(Video(
-                    url = BASE_URL.buildFullURL(path = "/videos/${getString("id")}"),
-                    duration = getLong("lengthSeconds")?.let { Duration.ofSeconds(it) }
-                ))
-            )
-        }
-    }
-
-    private suspend fun FlowCollector<Post>.emitClipPosts(rawPosts: List<JsonNode>) {
-        emitBatch(rawPosts) {
-            Post(
-                id = getString("id").orEmpty(),
-                publishedAt = getString("createdAt")?.let { ISO_DATE_TIME.parse(it, Instant::from) },
-                text = getString("title"),
-                statistics = PostStatistics(
-                    views = getInt("viewCount"),
-                ),
-                media = listOf(Video(
-                    url = getFirstByPath("embedURL", "url")?.asText().orEmpty(),
-                    duration = getLong("durationSeconds")?.let { Duration.ofSeconds(it) }
-                ))
-            )
-        }
     }
 
     private suspend fun getGame(game: String, clientId: String): JsonNode? {

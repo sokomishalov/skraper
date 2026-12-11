@@ -26,10 +26,7 @@ import ru.sokomishalov.skraper.client.fetchJson
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
 import ru.sokomishalov.skraper.internal.net.host
-import ru.sokomishalov.skraper.internal.number.div
-import ru.sokomishalov.skraper.internal.serialization.*
 import ru.sokomishalov.skraper.model.*
-import java.time.Instant
 
 
 /**
@@ -42,49 +39,13 @@ open class InstagramSkraper @JvmOverloads constructor(
     override fun getPosts(path: String): Flow<Post> = flow {
         val nodes = fetchJsonNodes(path)
 
-        val postNodes = when {
-            path.isTagPath() -> nodes?.getByPath("data.hashtag.edge_hashtag_to_media.edges")
-            else -> nodes?.getByPath("data.user.edge_owner_to_timeline_media.edges")
-        }
-
-        val rawPosts = postNodes?.map { it["node"] }.orEmpty()
-
-        emitBatch(rawPosts) {
-            Post(
-                id = getString("id").orEmpty(),
-                text = getString("edge_media_to_caption.edges.0.node.text").orEmpty(),
-                publishedAt = getLong("taken_at_timestamp")?.let { Instant.ofEpochSecond(it) },
-                statistics = PostStatistics(
-                    likes = getInt("edge_media_preview_like.count"),
-                    views = getInt("video_view_count"),
-                    comments = getInt("edge_media_to_comment.count"),
-                ),
-                media = extractPostMediaItems()
-            )
-        }
+        emitBatch(InstagramParser.parsePosts(nodes, isTag = path.isTagPath())) { this }
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
         val nodes = fetchJsonNodes(path)
 
-        val infoNodes = when {
-            path.isTagPath() -> nodes?.getByPath("data.hashtag")
-            else -> nodes?.getByPath("data.user")
-        }
-
-        return infoNodes?.run {
-            PageInfo(
-                nick = getFirstByPath("username", "name")?.asText(),
-                name = getString("full_name"),
-                statistics = PageStatistics(
-                    posts = getFirstByPath("edge_hashtag_to_media.count", "edge_owner_to_timeline_media.count")?.asInt(),
-                    followers = getInt("edge_followed_by.count"),
-                    following = getInt("edge_follow.count"),
-                ),
-                description = getString("biography"),
-                avatar = getFirstByPath("profile_pic_url_hd", "profile_pic_url")?.asText()?.toImage(),
-            )
-        }
+        return InstagramParser.parsePageInfo(nodes, isTag = path.isTagPath())
     }
 
     override fun supports(url: String): Boolean {
@@ -96,31 +57,6 @@ open class InstagramSkraper @JvmOverloads constructor(
     }
 
     private fun String.isTagPath() = "explore/tags/" in this
-
-    private fun JsonNode.extractPostMediaItems(): List<Media> {
-        val isVideo = this["is_video"].asBoolean()
-        val aspectRatio = this["dimensions"]?.run { getDouble("width") / getDouble("height") }
-        val shortcodeUrl = "${BASE_URL}/p/${getString("shortcode")}"
-
-        return listOf(
-            when {
-                isVideo -> Video(
-                    url = getString("video_url") ?: shortcodeUrl,
-                    aspectRatio = aspectRatio,
-                    thumbnail = get("thumbnail_resources")?.lastOrNull()?.let {
-                        Image(
-                            url = it.getString("src").orEmpty(),
-                            aspectRatio = it.getDouble("config_width") / it.getDouble("config_height")
-                        )
-                    }
-                )
-                else -> Image(
-                    url = getString("display_url") ?: shortcodeUrl,
-                    aspectRatio = aspectRatio
-                )
-            }
-        )
-    }
 
     private suspend fun fetchJsonNodes(path: String): JsonNode? {
         val request = when {
