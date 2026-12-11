@@ -1,0 +1,103 @@
+{
+ "playabilityStatus": {
+  "status": "OK",
+  "playableInEmbed": true,
+  "miniplayer": {
+   "miniplayerRenderer": {
+    "playbackMode": "PLAYBACK_MODE_ALLOW"
+   }
+  },
+  "contextParams": "Q0FFU0FnZ0I="
+ },
+ "streamingData": {
+  "expiresInSeconds": "21540",
+  "formats": [
+   {
+    "itag": 18,
+    "url": "https://rr2---sn-redacted.googlevideo.com/videoplayback?expire=1797025330&ei=0hkca6mxI62sobIPwanuiQU&ip=0.0.0.0&id=o-ABMzpaTN7647XACHLO_UX0-AenHInompWfJrpbn5o9WF&itag=18&source=youtube&requiressl=yes&xpc=EgVo2aDSNQ%3D%3D&cps=1207&met=1797003730%2C&mh=7c&mm=18%2C29&mn=sn-redacted%2Csn-redacted&ms=aub%2Crdu&mv=m&mvi=2&pcm2cms=yes&pl=45&rms=aub%2Caub&pcm2=no&initcwndbps=2616750&bui=AZIlyChCdo_R-tXjWkwQffdaRG986cNyN8wdN54qDDeFNTs_ILJb6rzT8qS5ArtwoH_1U152G_dxxsUf&spc=nfZ8ZoOmvFjIVFvpfzUPVg&vprv=1&svpuc=1&mime=video%2Fmp4&rqh=1&cnr=14&ratebypass=yes&dur=213.089&lmt=1766960953317159&mt=1797003223&fvip=5&epbp=1&fexp=51565115&c=ANDROID_VR&txp=5538534&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Cxpc%2Cpcm2%2Cbui%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Crqh%2Ccnr%2Cratebypass%2Cdur%2Clmt&sig=AE0s2JYwRgIhAMx_o-IcCFLZyJG5FdXiazCNbFbwUtAIPAF0mdDPsiDyAiEAyDhthSPzc91WSCcQ0Y1zX0Y7GnGYNIbu2qHH3iJbIwk%3D&lsparams=cps%2Cmet%2Cmh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpcm2cms%2Cpl%2Crms%2Cinitcwndbps&lsig=APaTxxMwRAIgUBYoTCkL5NkYB5bXRNBaDPUk8jrEZ76QyJbqNiWviUcCID3QQm4NQyIGsitfqqsdgtac6aBhMYuOYXdrEXdwKLiT",
+    "mimeType": "video/mp4; codecs=\"avc1.42001E, mp4a.40.2\"",
+    "bitrate": 444226,
+    "width": 640,
+    "height": 360,
+    "lastModified": "1766960953317159",
+    "quality": "medium",
+    "fps": 25,
+    "qualityLabel": "360p",
+    "projectionType": "RECTANGULAR",
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "approxDurationMs": "213089",
+    "audioSampleRate": "44100",
+    "audioChannels": 2,
+    "qualityOrdinal": "QUALITY_ORDINAL_360P"
+   }
+  ],
+  "adaptiveFormats": [
+   {
+    "itag": 313,
+    "url": "https://rr2---sn-redacted.googlevideo.com/videoplayback?expire=1797025330&ei=0hkca6mxI62sobIPwanuiQU&ip=0.0.0.0&id=o-ABMzpaTN7647XACHLO_UX0-AenHInompWfJrpbn5o9WF&itag=313&source=youtube&requiressl=yes&xpc=EgVo2aDSNQ%3D%3D&cps=1207&met=1797003730%2C&mh=7c&mm=18%2C29&mn=sn-redacted%2Csn-redacted&ms=aub%2Crdu&mv=m&mvi=2&pcm2cms=yes&pl=45&rms=aub%2Caub&pcm2=no&initcwndbps=2616750&bui=AZIlyCioJAtdQub3cmV4dEdp1MHd1oMUmdQZOdlmAby-cfz10cf76eZ2IhQmi8GqW2zBFpzzDWC7fd55&spc=nfZ8ZvGlhFj4UA&vprv=1&svpuc=1&mime=video%2Fwebm&rqh=1&gir=yes&clen=358608461&dur=213.040&lmt=1766963492248817&mt=1797003223&fvip=5&epbp=1&keepalive=yes&fexp=51565115&c=ANDROID_VR&txp=5532534&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Cxpc%2Cpcm2%2Cbui%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Crqh%2Cgir%2Cclen%2Cdur%2Clmt&sig=AE0s2JYwRQIgHhngrUYiq0KHWBFNEs1hINiGYmnZHkIJYFFmQSIo_H4CIQC5Y1BPaR7QfPuNVyOzsLI3cysiDDtEWZAE6Nce4U72Xg%3D%3D&lsparams=cps%2Cmet%2Cmh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpcm2cms%2Cpl%2Crms%2Cinitcwndbps&lsig=APaTxxMwRAIgUBYoTCkL5NkYB5bXRNBaDPUk8jrEZ76QyJbqNiWviUcCID3QQm4NQyIGsitfqqsdgtac6aBhMYuOYXdrEXdwKLiT",
+    "mimeType": "video/webm; codecs=\"vp9\"",
+    "bitrate": 18076636,
+    "width": 3840,
+    "height": 2160,
+    "initRange": {
+     "start": "0",
+     "end": "220"
+    },
+    "indexRange": {
+     "start": "221",
+     "end": "893"
+    },
+    "lastModified": "1766963492248817",
+    "contentLength": "358608461",
+    "quality": "hd2160",
+    "fps": 25,
+    "qualityLabel": "2160p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 13466333,
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "approxDurationMs": "213040",
+    "qualityOrdinal": "QUALITY_ORDINAL_2160P"
+   },
+   {
+    "itag": 401,
+    "url": "https://rr2---sn-redacted.googlevideo.com/videoplayback?expire=1797025330&ei=0hkca6mxI62sobIPwanuiQU&ip=0.0.0.0&id=o-ABMzpaTN7647XACHLO_UX0-AenHInompWfJrpbn5o9WF&itag=401&source=youtube&requiressl=yes&xpc=EgVo2aDSNQ%3D%3D&cps=1207&met=1797003730%2C&mh=7c&mm=18%2C29&mn=sn-redacted%2Csn-redacted&ms=aub%2Crdu&mv=m&mvi=2&pcm2cms=yes&pl=45&rms=aub%2Caub&pcm2=no&initcwndbps=2616750&bui=AZIlyCioJAtdQub3cmV4dEdp1MHd1oMUmdQZOdlmAby-cfz10cf76eZ2IhQmi8GqW2zBFpzzDWC7fd55&spc=nfZ8ZvGlhFj4UA&vprv=1&svpuc=1&mime=video%2Fmp4&rqh=1&gir=yes&clen=240334643&dur=213.040&lmt=1766961226342025&mt=1797003223&fvip=5&epbp=1&keepalive=yes&fexp=51565115&c=ANDROID_VR&txp=5532534&sparams=expire%2Cei%2Cip%2Cid%2Citag%2Csource%2Crequiressl%2Cxpc%2Cpcm2%2Cbui%2Cspc%2Cvprv%2Csvpuc%2Cmime%2Crqh%2Cgir%2Cclen%2Cdur%2Clmt&sig=AE0s2JYwRgIhAIs8GF2OYPbrT7sucOwys7gOLHMzerLDe3hQ3cVLG3f0AiEAvEvDsMJ5zzNEnh7aZoZ9OKx4os3CWmLwFqrUoImHGTQ%3D&lsparams=cps%2Cmet%2Cmh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpcm2cms%2Cpl%2Crms%2Cinitcwndbps&lsig=APaTxxMwRAIgUBYoTCkL5NkYB5bXRNBaDPUk8jrEZ76QyJbqNiWviUcCID3QQm4NQyIGsitfqqsdgtac6aBhMYuOYXdrEXdwKLiT",
+    "mimeType": "video/mp4; codecs=\"av01.0.12M.08\"",
+    "bitrate": 17400774,
+    "width": 3840,
+    "height": 2160,
+    "initRange": {
+     "start": "0",
+     "end": "700"
+    },
+    "indexRange": {
+     "start": "701",
+     "end": "1188"
+    },
+    "lastModified": "1766961226342025",
+    "contentLength": "240334643",
+    "quality": "hd2160",
+    "fps": 25,
+    "qualityLabel": "2160p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 9024958,
+    "colorInfo": {
+     "primaries": "COLOR_PRIMARIES_BT709",
+     "transferCharacteristics": "COLOR_TRANSFER_CHARACTERISTICS_BT709",
+     "matrixCoefficients": "COLOR_MATRIX_COEFFICIENTS_BT709"
+    },
+    "approxDurationMs": "213040",
+    "qualityOrdinal": "QUALITY_ORDINAL_2160P"
+   }
+  ],
+  "serverAbrStreamingUrl": "https://rr2---sn-redacted.googlevideo.com/videoplayback?expire=1797025330&ei=0hkca6mxI62sobIPwanuiQU&ip=0.0.0.0&id=o-ABMzpaTN7647XACHLO_UX0-AenHInompWfJrpbn5o9WF&source=youtube&requiressl=yes&xpc=EgVo2aDSNQ%3D%3D&cps=1207&met=1797003730%2C&mh=7c&mm=18%2C29&mn=sn-redacted%2Csn-redacted&ms=aub%2Crdu&mv=m&mvi=2&pcm2cms=yes&pl=45&rms=aub%2Caub&pcm2=no&initcwndbps=2616750&spc=nfZ8ZvGlhFj4UA&svpuc=1&sabr=1&rqh=1&mt=1797003223&fvip=5&epbp=1&keepalive=yes&fexp=51565115&c=ANDROID_VR&sparams=expire%2Cei%2Cip%2Cid%2Csource%2Crequiressl%2Cxpc%2Cpcm2%2Cspc%2Csvpuc%2Csabr%2Crqh&sig=AE0s2JYwRgIhALjfZ4jTMD0zadFB8mIPBIf0ILaSOh1jcJ0xuSVmE_CNAiEAgIA3YnCLc27Vg_kIcqJJ98hBmFKT6dIegR6VipoZHoY%3D&lsparams=cps%2Cmet%2Cmh%2Cmm%2Cmn%2Cms%2Cmv%2Cmvi%2Cpcm2cms%2Cpl%2Crms%2Cinitcwndbps&lsig=APaTxxMwRAIgUBYoTCkL5NkYB5bXRNBaDPUk8jrEZ76QyJbqNiWviUcCID3QQm4NQyIGsitfqqsdgtac6aBhMYuOYXdrEXdwKLiT"
+ },
+ "videoDetails": {
+  "videoId": "dQw4w9WgXcQ",
+  "title": "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+  "lengthSeconds": "213"
+ }
+}

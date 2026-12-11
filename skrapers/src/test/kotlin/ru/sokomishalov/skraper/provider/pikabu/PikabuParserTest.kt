@@ -42,6 +42,15 @@ class PikabuParserTest {
     }
 
     @Test
+    fun `hasArticles is true for any article, even when no story has an id`() {
+        assertTrue(PikabuParser.hasArticles(feed))
+        assertTrue(PikabuParser.hasArticles(Jsoup.parse("<html><body><article class=\"story_ad\"></article></body></html>")))
+        assertTrue(PikabuParser.parsePosts(Jsoup.parse("<html><body><article class=\"story_ad\"></article></body></html>")).isEmpty())
+        assertFalse(PikabuParser.hasArticles(user))
+        assertFalse(PikabuParser.hasArticles(null))
+    }
+
+    @Test
     fun `parsePosts maps text, date, stats, url and author`() {
         val first = PikabuParser.parsePosts(feed).first()
 

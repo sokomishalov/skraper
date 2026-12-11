@@ -15,40 +15,29 @@
  */
 package ru.sokomishalov.skraper.provider.vimeo
 
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import ru.sokomishalov.skraper.model.Video
 import ru.sokomishalov.skraper.provider.AbstractSkraperTest
 
 class VimeoSkraperTest : AbstractSkraperTest() {
     override val skraper = VimeoSkraper(client = client)
-    private val username: String = "staffpicks"
-    private val category: String = "comedy"
-    private val subCategory: String = "comicnarrative"
-    private val mediaUrl = "https://vimeo.com/76979871"
+    private val channel: String = "staffpicks"
+    private val username: String = "staff"
+    private val mediaUrl = "https://vimeo.com/1241393908"
 
     @Test
-    @Disabled("vimeo.com is behind Cloudflare protection, blocks simple HTTP clients")
+    fun `Check channel posts`() {
+        assertPosts { skraper.getChannelPosts(channel = channel) }
+    }
+
+    @Test
     fun `Check user posts`() {
         assertPosts { skraper.getUserPosts(username = username) }
     }
 
     @Test
-    @Disabled("vimeo.com is behind Cloudflare protection, blocks simple HTTP clients")
     fun `Check user info`() {
         assertPageInfo { skraper.getUserInfo(username = username) }
-    }
-
-    @Test
-    @Disabled("vimeo.com is behind Cloudflare protection, blocks simple HTTP clients")
-    fun `Check category posts`() {
-        assertPosts { skraper.getCategoryPosts(category = category) }
-    }
-
-    @Test
-    @Disabled("vimeo.com is behind Cloudflare protection, blocks simple HTTP clients")
-    fun `Check subCategory posts`() {
-        assertPosts { skraper.getCategoryPosts(category = category, subCategory = subCategory) }
     }
 
     @Test

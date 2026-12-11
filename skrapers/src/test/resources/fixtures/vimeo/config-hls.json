@@ -1,0 +1,35 @@
+{
+ "video": {
+  "id": 1241393908,
+  "title": "A new, modern streaming experience for Vimeo OTT",
+  "width": 1920,
+  "height": 1080,
+  "duration": 40,
+  "thumbnail_url": "https://i.vimeocdn.com/video/2219399043-e44d69640e66c415166268af011256dbd065c061a0fe866fa7505009f40a5020-d",
+  "owner": {
+   "id": 152184,
+   "name": "Vimeo",
+   "img": "https://i.vimeocdn.com/portrait/121863746_60x60",
+   "img_2x": "https://i.vimeocdn.com/portrait/121863746_60x60",
+   "url": "https://vimeo.com/staff",
+   "account_type": "enterprise"
+  }
+ },
+ "request": {
+  "files": {
+   "dash": {},
+   "hls": {
+    "default_cdn": "fastly_skyfire",
+    "cdns": {
+     "akfire_interconnect_quic": {
+      "url": "https://vod-adaptive-ak.vimeocdn.com/exp=0~acl=test~hmac=deadbeef/c691d571-7527-4d01-99c4-7d28b6ac7bda/psid=test/v2/playlist/av/primary/prot/cXNyPTE/playlist.m3u8"
+     },
+     "fastly_skyfire": {
+      "url": "https://skyfire.vimeocdn.com/0-0xdeadbeef/c691d571-7527-4d01-99c4-7d28b6ac7bda/psid=test/v2/playlist/av/primary/prot/cXNyPTE/playlist.m3u8"
+     }
+    }
+   },
+   "progressive": []
+  }
+ }
+}

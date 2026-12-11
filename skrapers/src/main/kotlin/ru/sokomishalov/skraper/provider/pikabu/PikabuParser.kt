@@ -34,6 +34,13 @@ internal object PikabuParser {
     private const val BASE_URL = PikabuSkraper.BASE_URL
 
     /**
+     * Whether the feed page has any `<article>` at all (ads included): the paging loop stops on the first page without one.
+     */
+    fun hasArticles(document: Document?): Boolean {
+        return document?.getElementsByTag("article").orEmpty().isNotEmpty()
+    }
+
+    /**
      * Stories (`<article>`) of a feed page; stories without an id are skipped.
      */
     fun parsePosts(document: Document?): List<Post> {

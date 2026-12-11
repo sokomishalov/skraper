@@ -21,7 +21,7 @@ import ru.sokomishalov.skraper.model.Post
 
 
 fun TikTokSkraper.getUserPosts(username: String): Flow<Post> {
-    return getPosts(path = "/@${username}?")
+    return getPosts(path = "/@${username}")
 }
 
 suspend fun TikTokSkraper.getUserInfo(username: String): PageInfo? {

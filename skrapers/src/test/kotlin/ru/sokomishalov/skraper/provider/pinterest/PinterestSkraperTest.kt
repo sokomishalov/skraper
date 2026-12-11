@@ -15,7 +15,6 @@
  */
 package ru.sokomishalov.skraper.provider.pinterest
 
-import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.provider.AbstractSkraperTest
@@ -23,11 +22,10 @@ import ru.sokomishalov.skraper.provider.AbstractSkraperTest
 /**
  * @author sokomishalov
  */
-@Disabled("Pinterest is fully client-rendered, no server-side state available")
 class PinterestSkraperTest : AbstractSkraperTest() {
     override val skraper = PinterestSkraper(client = client)
-    private val username: String = "pinterest"
-    private val topic: String = "design"
+    private val username: String = "nasa"
+    private val topic: String = ""
 
     @Test
     fun `Check user posts`() {

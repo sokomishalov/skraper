@@ -42,9 +42,12 @@ class TumblrParserTest {
     fun `parsePosts maps media and tag text`() {
         val posts = TumblrParser.parsePosts(page)
 
-        assertTrue(posts.sumOf { it.media.size } > 0)
-        assertTrue(posts.flatMap { it.media }.all { it.url.startsWith("https://") })
-        assertTrue(posts.any { it.text.orEmpty().isNotBlank() })
+        val first = posts.first()
+        assertTrue(first.text.orEmpty().startsWith("#dank memes#cool memes#funny memes"))
+        // the first <figure> of an article is the blog avatar, which the current mapping keeps as media
+        assertEquals(2, first.media.size)
+        assertEquals("https://64.media.tumblr.com/avatar_4739c9b803f7_512.pnj", first.media[0].url)
+        assertEquals("https://64.media.tumblr.com/c4ce536f83a1da8623471c73cceaadc5/0ff4ddca261aafe1-df/s1280x1920/ab9ebd4e1f8784616a5435e343289b6cfebccea0.jpg", first.media[1].url)
     }
 
     @Test

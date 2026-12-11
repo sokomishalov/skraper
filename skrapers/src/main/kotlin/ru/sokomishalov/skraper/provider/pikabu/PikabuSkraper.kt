@@ -35,11 +35,11 @@ open class PikabuSkraper @JvmOverloads constructor(
 
     override fun getPosts(path: String): Flow<Post> = flow {
         (1..Int.MAX_VALUE).forEach { page ->
-            val posts = PikabuParser.parsePosts(getPage(path = path, page = page))
+            val document = getPage(path = path, page = page)
 
-            if (posts.isEmpty()) return@flow
+            if (!PikabuParser.hasArticles(document)) return@flow
 
-            emitBatch(posts) { this }
+            emitBatch(PikabuParser.parsePosts(document)) { this }
         }
     }
 
