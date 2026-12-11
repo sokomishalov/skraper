@@ -39,6 +39,7 @@ import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.ktor.KtorSkraperClient
+import ru.sokomishalov.skraper.internal.nio.looksLikeHtml
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
@@ -131,6 +132,7 @@ abstract class AbstractSkraperTest {
         assertNotNull(downloaded)
         assertTrue { downloaded.exists() }
         assertTrue { downloaded.length() > 0 }
+        assertFalse(downloaded.looksLikeHtml(), "downloaded file is an HTML page, not media: ${downloaded.name}")
     }
 
     protected suspend fun <T> log(action: suspend Skraper.() -> T): T? {

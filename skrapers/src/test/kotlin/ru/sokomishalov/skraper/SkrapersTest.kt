@@ -36,12 +36,18 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.internal.ffmpeg.buildFfmpegCommand
 import ru.sokomishalov.skraper.internal.ffmpeg.splitFfmpegArgs
+import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
+import ru.sokomishalov.skraper.model.Video
 import ru.sokomishalov.skraper.provider.facebook.FacebookSkraper
 import ru.sokomishalov.skraper.provider.mastodon.MastodonSkraper
+import ru.sokomishalov.skraper.provider.threads.ThreadsSkraper
 import ru.sokomishalov.skraper.provider.tiktok.TikTokSkraper
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 import java.time.Duration
 
 /**
@@ -184,7 +190,7 @@ class SkrapersTest {
     fun `Specific providers win over Mastodon`() {
         // the registration order (Mastodon second-to-last) is what makes specific hosts win; uses the default providers, nothing is mutated
         assertTrue(Skrapers.findSuitable("https://www.tiktok.com/@nasa") is TikTokSkraper)
-        // TODO(Task 25): assert findSuitable("https://www.threads.com/@zuck") is ThreadsSkraper once it lands
+        assertTrue(Skrapers.findSuitable("https://www.threads.com/@zuck") is ThreadsSkraper)
         assertTrue(Skrapers.findSuitable("https://mastodon.social/@Gargron") is MastodonSkraper)
     }
 
@@ -195,6 +201,62 @@ class SkrapersTest {
             block()
         } finally {
             Skrapers.providers = before
+        }
+    }
+
+    private class BytesClient(private val bytes: ByteArray) : SkraperClient {
+        override suspend fun request(request: HttpRequest): HttpResponse = HttpResponse(status = 200, body = bytes)
+    }
+
+    @Test
+    fun `download refuses HTML saved as video`() {
+        val html = "\uFEFF  <!DOCTYPE html><html><body>not a video</body></html>".toByteArray()
+        val dir = Files.createTempDirectory("skraper-dl").toFile()
+        withRestoredSkrapers {
+            try {
+                Skrapers.client = BytesClient(html)
+                Skrapers.providers = emptyList()
+                val ex = assertThrows(IOException::class.java) {
+                    runBlocking { Skrapers.download(Video(url = "https://cdn.example.com/post/1.mp4"), dir, "out") }
+                }
+                assertTrue(ex.message!!.contains("returned an HTML page, not media"), ex.message)
+                assertEquals(0, dir.listFiles()!!.size)
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun `download keeps binary media`() {
+        val mp4 = byteArrayOf(0, 0, 0, 0x20) + "ftypmp42".toByteArray()
+        val dir = Files.createTempDirectory("skraper-dl").toFile()
+        withRestoredSkrapers {
+            try {
+                Skrapers.client = BytesClient(mp4)
+                Skrapers.providers = emptyList()
+                val file = runBlocking { Skrapers.download(Video(url = "https://cdn.example.com/v.mp4"), dir, "out") }
+                assertTrue(file.exists())
+                assertEquals(mp4.size.toLong(), file.length())
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun `download keeps image bytes`() {
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D)
+        val dir = Files.createTempDirectory("skraper-dl").toFile()
+        withRestoredSkrapers {
+            try {
+                Skrapers.client = BytesClient(png)
+                Skrapers.providers = emptyList()
+                val file = runBlocking { Skrapers.download(Image(url = "https://cdn.example.com/i.png"), dir, "out") }
+                assertTrue(file.exists())
+            } finally {
+                dir.deleteRecursively()
+            }
         }
     }
 

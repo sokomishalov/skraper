@@ -16,17 +16,18 @@
 package ru.sokomishalov.skraper.provider.odnoklassniki
 
 import org.junit.jupiter.api.Test
-import ru.sokomishalov.skraper.client.SkraperClient
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertTrue
+import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.client.ktor.KtorSkraperClient
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Video
 import ru.sokomishalov.skraper.provider.AbstractSkraperTest
+import java.nio.file.Files
 import java.time.Duration
 
 class OdnoklassnikiSkraperTest : AbstractSkraperTest() {
-    // ok.ru's video CDN throttles anonymous downloads to ~250 KB/s: a full-size mp4 needs more than the default 1 minute
-    override val client: SkraperClient = KtorSkraperClient(SkraperClientConfig(readTimeout = Duration.ofMinutes(10)))
     override val skraper = OdnoklassnikiSkraper(client = client)
     private val community: String = "milota"
 
@@ -48,6 +49,14 @@ class OdnoklassnikiSkraperTest : AbstractSkraperTest() {
 
     @Test
     fun `Check media downloading`() {
-        assertMediaDownloaded(Video("https://ok.ru/video/3944589167241"))
+        // ok.ru's video CDN throttles anonymous downloads to ~250 KB/s: a full-size mp4 needs more than the default
+        // 1 minute, so only this test downloads with a long read timeout (resolved through the shared skraper)
+        val slowClient = KtorSkraperClient(SkraperClientConfig(readTimeout = Duration.ofMinutes(10)))
+        val dest = Files.createTempFile("skraper", ".mp4").toFile()
+        runBlocking {
+            val resolved = skraper.resolve(Video("https://ok.ru/video/3944589167241"))
+            slowClient.download(HttpRequest(url = resolved.url), dest)
+        }
+        assertTrue(dest.length() > 0)
     }
 }

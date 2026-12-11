@@ -19,6 +19,7 @@ import com.fasterxml.jackson.core.JsonGenerator
 import com.fasterxml.jackson.databind.JsonSerializer
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.ObjectWriter
+import com.fasterxml.jackson.databind.SerializationFeature
 import com.fasterxml.jackson.databind.SerializerProvider
 import com.fasterxml.jackson.databind.json.JsonMapper
 import com.fasterxml.jackson.databind.module.SimpleModule
@@ -31,6 +32,7 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLMapper
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter.ISO_INSTANT
@@ -42,7 +44,7 @@ enum class Serialization(val extension: String) {
 
     LOG("log") {
         override fun List<Post>.serialize(): String {
-            return joinToString("\n") { it.toString() }.also { println(it) }
+            return joinToString("\n") { it.toString() }
         }
     },
 
@@ -105,10 +107,22 @@ enum class Serialization(val extension: String) {
 
     abstract fun List<Post>.serialize(): String
 
+    /**
+     * @throws IllegalArgumentException when the format cannot represent page info (CSV)
+     */
+    fun serializeInfo(info: PageInfo): String = when (this) {
+        LOG -> info.toString()
+        JSON -> JsonMapper().serialize(info)
+        XML -> XmlMapper().serialize(info)
+        YAML -> YAMLMapper().serialize(info)
+        CSV -> throw IllegalArgumentException("--info does not support csv output, use log, json, xml or yaml")
+    }
+
     internal fun ObjectMapper.serialize(data: Any): String {
         return this
             .registerKotlinModule()
             .registerModule(JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
             .registerModule(Jdk8Module())
             .writerWithDefaultPrettyPrinter()
             .serialize(data)

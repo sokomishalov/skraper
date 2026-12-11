@@ -15,6 +15,7 @@
  */
 package ru.sokomishalov.skraper.provider.odnoklassniki
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.jsoup.nodes.Document
@@ -46,7 +47,13 @@ open class OdnoklassnikiSkraper @JvmOverloads constructor(
 
     override suspend fun resolve(media: Media): Media {
         if (media is Video) {
-            val page = runCatching { getPage(path = media.url.substringAfter("ok.ru")) }.getOrNull()
+            val page = try {
+                getPage(path = media.url.substringAfter("ok.ru"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             OdnoklassnikiParser.parseVideo(page, media)?.let { return it }
         }
         return client.fetchOpenGraphMedia(media)

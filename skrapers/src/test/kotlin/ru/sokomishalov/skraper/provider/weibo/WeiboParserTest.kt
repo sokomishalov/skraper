@@ -81,6 +81,8 @@ class WeiboParserTest {
     @Test
     fun `parseNextSinceId reads cardlistInfo`() {
         assertEquals("42", WeiboParser.parseNextSinceId("""{"ok":1,"data":{"cardlistInfo":{"since_id":42},"cards":[]}}"""))
+        assertEquals("5352408760976057", WeiboParser.parseNextSinceId("""{"ok":1,"data":{"cardlistInfo":{"since_id":"5352408760976057"}}}"""))
+        assertNull(WeiboParser.parseNextSinceId("""{"ok":1,"data":{"cardlistInfo":{"since_id":null}}}"""))
         assertNull(WeiboParser.parseNextSinceId(index))
     }
 

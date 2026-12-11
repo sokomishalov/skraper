@@ -37,7 +37,8 @@ import java.time.Duration
  *
  * The API needs the `SUB`/`SUBP` visitor cookies that Weibo itself hands to every anonymous visitor
  * (`genvisitor2`). They are obtained at runtime, cached for [VISITOR_TTL] and re-fetched once when the API
- * answers `ok != 1` (login redirect). If it still does, there is no data (empty flow / null page info).
+ * answers `ok != 1` (login redirect). If it still does, [IOException] is thrown (a refusal on a later page
+ * only ends the flow, posts already emitted stay valid).
  *
  * Paths: `/u/<uid>` (or a bare uid / any weibo url holding it). Pagination follows `cardlistInfo.since_id`;
  * the anonymous first page usually carries none, so in practice only the first page (10 posts) is available.
@@ -56,7 +57,7 @@ open class WeiboSkraper @JvmOverloads constructor(
         var sinceId: String? = null
         val seen = mutableSetOf<String>()
         do {
-            val json = getIndex(uid, containerId = "107603$uid", sinceId = sinceId) ?: break
+            val json = getIndex(uid, containerId = "107603$uid", sinceId = sinceId, failOnRefusal = sinceId == null) ?: break
             emitBatch(WeiboParser.parsePosts(json)) { this }
             sinceId = WeiboParser.parseNextSinceId(json)?.takeIf { seen.add(it) }
         } while (sinceId != null)
@@ -74,8 +75,8 @@ open class WeiboSkraper @JvmOverloads constructor(
 
     override suspend fun resolve(media: Media): Media = media
 
-    /** Raw getIndex JSON, or null when the API still refuses after one visitor-cookie refresh. */
-    private suspend fun getIndex(uid: String, containerId: String? = null, sinceId: String? = null): String? {
+    /** Raw getIndex JSON; after one visitor-cookie refresh a persistent refusal throws [IOException], or yields null when [failOnRefusal] is false. */
+    private suspend fun getIndex(uid: String, containerId: String? = null, sinceId: String? = null, failOnRefusal: Boolean = true): String? {
         val query = buildList {
             add("type=uid")
             add("value=$uid")
@@ -89,11 +90,11 @@ open class WeiboSkraper @JvmOverloads constructor(
         return try {
             visitorCookies.withRetryOnStale(COOKIES_KEY, ::loadVisitorCookies) { cookies ->
                 val body = client.request(request.copy(headers = request.headers + ("Cookie" to cookies))).body?.toString(Charsets.UTF_8)
-                if (body == null || !WeiboParser.isOk(body)) throw StaleVisitorException()
+                if (body == null || !WeiboParser.isOk(body)) throw StaleVisitorException(WeiboParser.okValue(body))
                 body
             }
         } catch (e: StaleVisitorException) {
-            null
+            if (failOnRefusal) throw IOException("Weibo API still refuses after visitor-cookie refresh (ok=${e.ok})") else null
         }
     }
 
@@ -115,7 +116,7 @@ open class WeiboSkraper @JvmOverloads constructor(
         return cookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
     }
 
-    private class StaleVisitorException : IOException("Weibo rejected the visitor cookies")
+    private class StaleVisitorException(val ok: String?) : IOException("Weibo rejected the visitor cookies (ok=$ok)")
 
     private companion object {
         const val COOKIES_KEY = "visitor"

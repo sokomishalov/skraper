@@ -20,10 +20,12 @@ import kotlinx.coroutines.flow.toList
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.HttpResponse
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.fixture
+import java.io.IOException
 
 /**
  * Offline proof of the visitor-cookie lifecycle: the cookies are fetched at runtime, cached,
@@ -81,12 +83,12 @@ class WeiboSkraperOfflineTest {
     }
 
     @Test
-    fun `gives up after one retry when the api keeps answering not ok`() = runBlocking {
+    fun `throws a clear error after one retry when the api keeps answering not ok`() = runBlocking {
         val client = FakeClient(okAfterVisitors = 99)
 
-        val posts = WeiboSkraper(client).getUserPosts("1669879400").toList()
+        val e = assertThrows<IOException> { WeiboSkraper(client).getUserPosts("1669879400").toList() }
 
-        assertTrue(posts.isEmpty())
+        assertEquals("Weibo API still refuses after visitor-cookie refresh (ok=-100)", e.message)
         assertEquals(2, client.visitorCalls.size)
         assertEquals(2, client.indexCalls.size)
     }

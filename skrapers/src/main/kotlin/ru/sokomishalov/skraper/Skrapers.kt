@@ -34,6 +34,7 @@ import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
 import ru.sokomishalov.skraper.internal.ffmpeg.FfmpegRunner
 import ru.sokomishalov.skraper.internal.ffmpeg.buildFfmpegCommand
 import ru.sokomishalov.skraper.internal.net.path
+import ru.sokomishalov.skraper.internal.nio.looksLikeHtml
 import ru.sokomishalov.skraper.model.*
 import ru.sokomishalov.skraper.provider.bluesky.BlueskySkraper
 import ru.sokomishalov.skraper.provider.coub.CoubSkraper
@@ -56,6 +57,7 @@ import ru.sokomishalov.skraper.provider.rutube.RutubeSkraper
 import ru.sokomishalov.skraper.provider.substack.SubstackSkraper
 import ru.sokomishalov.skraper.provider.reddit.RedditSkraper
 import ru.sokomishalov.skraper.provider.telegram.TelegramSkraper
+import ru.sokomishalov.skraper.provider.threads.ThreadsSkraper
 import ru.sokomishalov.skraper.provider.tiktok.TikTokSkraper
 import ru.sokomishalov.skraper.provider.tumblr.TumblrSkraper
 import ru.sokomishalov.skraper.provider.twitch.TwitchSkraper
@@ -65,6 +67,7 @@ import ru.sokomishalov.skraper.provider.vk.VkSkraper
 import ru.sokomishalov.skraper.provider.weibo.WeiboSkraper
 import ru.sokomishalov.skraper.provider.youtube.YoutubeSkraper
 import java.io.File
+import java.io.IOException
 import java.util.*
 
 object Skrapers {
@@ -260,6 +263,10 @@ object Skrapers {
             else -> {
                 val requestHeaders = DEFAULT_HEADERS.filterKeys { default -> headers.keys.none { it.equals(default, ignoreCase = true) } } + headers
                 client.download(HttpRequest(url = resolved.url, headers = requestHeaders), destFile = destFile)
+                if (resolved !is UnknownMedia && destFile.exists() && destFile.looksLikeHtml()) {
+                    destFile.delete()
+                    throw IOException("${resolved.url} returned an HTML page, not media")
+                }
                 destFile
             }
         }
@@ -315,6 +322,7 @@ object Skrapers {
             LinkedinSkraper(client),
             SoundCloudSkraper(client),
             WeiboSkraper(client),
+            ThreadsSkraper(client),
             MastodonSkraper(client),
             RssSkraper(client),
         )

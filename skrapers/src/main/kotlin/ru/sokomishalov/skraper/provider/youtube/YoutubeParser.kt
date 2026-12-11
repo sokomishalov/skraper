@@ -130,7 +130,7 @@ internal object YoutubeParser {
             ?.flatMap { row -> row["metadataParts"]?.toList().orEmpty() }
             ?.mapNotNull { it.getString("text.content") }
             .orEmpty()
-        val views = parts.firstOrNull { "ago" !in it }?.substringBefore(" ")?.parseCompactCount()?.toInt()
+        val views = parts.firstOrNull { "ago" !in it }?.substringBefore(" ")?.parseCompactCount()?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
         val published = parts.firstOrNull { it.endsWith("ago") }?.extractTimeAgo(now)
 
         val duration = getByPath("contentImage.thumbnailViewModel.overlays")
