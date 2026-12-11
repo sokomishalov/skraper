@@ -39,6 +39,7 @@ import ru.sokomishalov.skraper.provider.bluesky.BlueskySkraper
 import ru.sokomishalov.skraper.provider.coub.CoubSkraper
 import ru.sokomishalov.skraper.provider.facebook.FacebookSkraper
 import ru.sokomishalov.skraper.provider.flickr.FlickrSkraper
+import ru.sokomishalov.skraper.provider.hackernews.HackerNewsSkraper
 import ru.sokomishalov.skraper.provider.ifunny.IFunnySkraper
 import ru.sokomishalov.skraper.provider.instagram.InstagramSkraper
 import ru.sokomishalov.skraper.provider.ninegag.NinegagSkraper
@@ -298,6 +299,7 @@ object Skrapers {
             CoubSkraper(client),
             // new host-specific providers go here; MastodonSkraper and RssSkraper (domain-less, shape-based supports()) must stay the LAST two
             BlueskySkraper(client),
+            HackerNewsSkraper(client),
             RssSkraper(client),
         )
 

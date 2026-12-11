@@ -39,6 +39,7 @@ Current list of implemented sources:
 - [Odnoklassniki](https://ok.ru)
 - [Pikabu](https://pikabu.ru)
 - [Bluesky](https://bsky.app)
+- [Hacker News](https://news.ycombinator.com)
 - RSS / Atom feeds (any site)
 
 # A note on proxies
@@ -167,6 +168,7 @@ As mentioned before, the provider implementation list is:
 - [OdnoklassnikiSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/odnoklassniki/OdnoklassnikiSkraper.kt)
 - [PikabuSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/pikabu/PikabuSkraper.kt)
 - [BlueskySkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/bluesky/BlueskySkraper.kt)
+- [HackerNewsSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/hackernews/HackerNewsSkraper.kt)
 - [RssSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rss/RssSkraper.kt)
 
 After that usage as simple as is:

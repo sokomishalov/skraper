@@ -1,0 +1,107 @@
+{
+ "exhaustive": {
+  "nbHits": true,
+  "typo": true
+ },
+ "exhaustiveNbHits": true,
+ "exhaustiveTypo": true,
+ "hits": [
+  {
+   "_tags": [
+    "story",
+    "author_pg",
+    "story_37278345"
+   ],
+   "author": "pg",
+   "created_at": "2023-08-27T00:51:13Z",
+   "created_at_i": 1693097473,
+   "num_comments": 209,
+   "objectID": "37278345",
+   "points": 374,
+   "story_id": 37278345,
+   "title": "If you're interested in eye-tracking, I'm interested in funding you",
+   "updated_at": "2026-09-15T15:20:24Z",
+   "url": "https://twitter.com/paulg/status/1695596853864321055"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_pg",
+    "story_35172415"
+   ],
+   "author": "pg",
+   "created_at": "2023-03-15T18:11:16Z",
+   "created_at_i": 1678903876,
+   "num_comments": 32,
+   "objectID": "35172415",
+   "points": 142,
+   "story_id": 35172415,
+   "title": "The Social Radars: Conversations with Startup Founders",
+   "updated_at": "2025-03-12T09:25:56Z",
+   "url": "https://www.thesocialradars.com"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_pg",
+    "story_21231208",
+    "show_hn"
+   ],
+   "author": "pg",
+   "created_at": "2019-10-12T07:14:55Z",
+   "created_at_i": 1570864495,
+   "num_comments": 456,
+   "objectID": "21231208",
+   "points": 1288,
+   "story_id": 21231208,
+   "title": "Show HN: Bel",
+   "updated_at": "2026-10-23T08:43:09Z",
+   "url": "http://paulgraham.com/bel.html"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_pg",
+    "story_7493856"
+   ],
+   "author": "pg",
+   "created_at": "2014-03-29T20:43:24Z",
+   "created_at_i": 1396125804,
+   "num_comments": 286,
+   "objectID": "7493856",
+   "points": 614,
+   "story_id": 7493856,
+   "title": "Meet the People Taking over Hacker News",
+   "updated_at": "2026-10-23T17:53:26Z",
+   "url": "http://blog.ycombinator.com/meet-the-people-taking-over-hacker-news"
+  }
+ ],
+ "hitsPerPage": 4,
+ "nbHits": 699,
+ "nbPages": 175,
+ "page": 0,
+ "params": "tags=story%2Cauthor_pg&hitsPerPage=4&advancedSyntax=true&analyticsTags=backend",
+ "processingTimeMS": 8,
+ "processingTimingsMS": {
+  "_request": {
+   "queue": 47,
+   "roundTrip": 15
+  },
+  "afterFetch": {
+   "merge": {
+    "mergeLoop": {
+     "prepareNextHit": 3,
+     "total": 3
+    },
+    "total": 5
+   },
+   "total": 5
+  },
+  "fetch": {
+   "total": 1
+  },
+  "total": 8
+ },
+ "query": "",
+ "serverTimeMS": 55
+}
