@@ -15,6 +15,8 @@
  */
 package ru.sokomishalov.skraper.cli
 
+import com.fasterxml.jackson.annotation.JsonSubTypes
+import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.core.JsonGenerator
 import com.fasterxml.jackson.databind.JsonSerializer
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -28,12 +30,18 @@ import com.fasterxml.jackson.dataformat.csv.CsvSchema
 import com.fasterxml.jackson.dataformat.xml.XmlMapper
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlRootElement
+import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper
 import com.fasterxml.jackson.datatype.jdk8.Jdk8Module
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import com.fasterxml.jackson.module.kotlin.registerKotlinModule
+import ru.sokomishalov.skraper.model.Audio
+import ru.sokomishalov.skraper.model.Image
+import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
+import ru.sokomishalov.skraper.model.UnknownMedia
+import ru.sokomishalov.skraper.model.Video
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter.ISO_INSTANT
 
@@ -62,7 +70,7 @@ enum class Serialization(val extension: String) {
 
     YAML("yaml") {
         override fun List<Post>.serialize(): String {
-            return YAMLMapper().serialize(this)
+            return YAMLMapper().disable(YAMLGenerator.Feature.USE_NATIVE_TYPE_ID).serialize(this)
         }
     },
 
@@ -114,12 +122,13 @@ enum class Serialization(val extension: String) {
         LOG -> info.toString()
         JSON -> JsonMapper().serialize(info)
         XML -> XmlMapper().serialize(info)
-        YAML -> YAMLMapper().serialize(info)
+        YAML -> YAMLMapper().disable(YAMLGenerator.Feature.USE_NATIVE_TYPE_ID).serialize(info)
         CSV -> throw IllegalArgumentException("--info does not support csv output, use log, json, xml or yaml")
     }
 
     internal fun ObjectMapper.serialize(data: Any): String {
         return this
+            .addMixIn(Media::class.java, MediaTypeMixin::class.java)
             .registerKotlinModule()
             .registerModule(JavaTimeModule())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
@@ -131,6 +140,18 @@ enum class Serialization(val extension: String) {
     internal fun ObjectWriter.serialize(posts: Any): String {
         return writeValueAsString(posts)
     }
+
+    /**
+     * `type` discriminator on every media item (image, video, audio, unknown), the same names as the MCP server uses.
+     */
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
+    @JsonSubTypes(
+        JsonSubTypes.Type(Image::class, name = "image"),
+        JsonSubTypes.Type(Video::class, name = "video"),
+        JsonSubTypes.Type(Audio::class, name = "audio"),
+        JsonSubTypes.Type(UnknownMedia::class, name = "unknown"),
+    )
+    private abstract class MediaTypeMixin
 
     @JacksonXmlRootElement(localName = "posts")
     private data class XmlPostsWrapper<T>(@JacksonXmlElementWrapper(useWrapping = false) val post: List<T>)

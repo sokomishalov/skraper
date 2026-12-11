@@ -115,7 +115,7 @@ internal object SkraperTools {
             when {
                 file.parentFile != canonicalDir -> error("Download of $url resolved outside $canonicalDir: $file")
                 file.isFile && file.length() > 0 -> ok(mapper.writeValueAsString(mapOf("path" to file.path, "size" to file.length())))
-                // m3u8/webm go through ffmpeg, whose failure is silent
+                // ffmpeg failures throw in Skrapers.download; an empty result is still possible (e.g. an empty response body)
                 else -> error("Download of $url produced no file at $file (HLS/webm media need ffmpeg on PATH)")
             }
         } finally {

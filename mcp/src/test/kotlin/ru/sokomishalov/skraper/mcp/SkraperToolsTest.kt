@@ -227,9 +227,10 @@ class SkraperToolsTest {
 
     @Test
     fun `client config is read from env`() {
-        val config = clientConfigFromEnv(mapOf("SKRAPER_PROXY" to "socks5://user:secret@127.0.0.1:1080", "SKRAPER_TIMEOUT_SECONDS" to "7"))
-        assertEquals(ProxyType.SOCKS, config.proxy?.type)
+        val config = clientConfigFromEnv(mapOf("SKRAPER_PROXY" to "http://user:secret@127.0.0.1:3128", "SKRAPER_TIMEOUT_SECONDS" to "7"))
+        assertEquals(ProxyType.HTTP, config.proxy?.type)
         assertEquals("secret", config.proxy?.password)
+        assertEquals(ProxyType.SOCKS, clientConfigFromEnv(mapOf("SKRAPER_PROXY" to "socks5://127.0.0.1:1080")).proxy?.type)
         assertEquals(Duration.ofSeconds(7), config.connectTimeout)
         assertEquals(Duration.ofSeconds(7), config.readTimeout)
 
@@ -245,5 +246,12 @@ class SkraperToolsTest {
 
         val timeout = assertFailsWith<IllegalArgumentException> { clientConfigFromEnv(mapOf("SKRAPER_TIMEOUT_SECONDS" to "0")) }
         assertTrue("SKRAPER_TIMEOUT_SECONDS" in timeout.message.orEmpty())
+    }
+
+    @Test
+    fun `authenticated SOCKS proxy is refused at startup without leaking the password`() {
+        val e = assertFailsWith<IllegalArgumentException> { configureFromEnv(mapOf("SKRAPER_PROXY" to "socks5://user:secret@127.0.0.1:1080")) }
+        assertEquals("Invalid SKRAPER_PROXY: SOCKS proxy authentication is not supported by OkHttpSkraperClient", e.message)
+        assertFalse("secret" in e.message.orEmpty())
     }
 }
