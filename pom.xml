@@ -10,7 +10,7 @@
     <packaging>pom</packaging>
 
     <properties>
-        <revision>0.15.0-SNAPSHOT</revision>
+        <revision>0.15.0</revision>
 
         <java.version>17</java.version>
         <kotlin.version>2.4.21</kotlin.version>
@@ -43,7 +43,6 @@
         <deploy-plugin.version>3.2.0</deploy-plugin.version>
         <clean-plugin.version>3.5.0</clean-plugin.version>
         <source-plugin.version>3.4.0</source-plugin.version>
-        <javadoc-plugin.version>3.12.0</javadoc-plugin.version>
         <gpg-plugin.version>3.2.8</gpg-plugin.version>
         <central-publishing-plugin.version>0.12.0</central-publishing-plugin.version>
     </properties>
@@ -247,27 +246,16 @@
                         </executions>
                     </plugin>
                     <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-javadoc-plugin</artifactId>
-                        <version>${javadoc-plugin.version}</version>
-                        <executions>
-                            <execution>
-                                <id>attach-javadocs</id>
-                                <goals>
-                                    <goal>jar</goal>
-                                </goals>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
                         <groupId>org.jetbrains.dokka</groupId>
                         <artifactId>dokka-maven-plugin</artifactId>
                         <version>${dokka-plugin.version}</version>
                         <executions>
                             <execution>
-                                <phase>pre-site</phase>
+                                <!-- Central requires a -javadoc.jar; maven-javadoc-plugin produces none for Kotlin-only sources -->
+                                <id>attach-javadocs</id>
+                                <phase>package</phase>
                                 <goals>
-                                    <goal>dokka</goal>
+                                    <goal>javadocJar</goal>
                                 </goals>
                             </execution>
                         </executions>
