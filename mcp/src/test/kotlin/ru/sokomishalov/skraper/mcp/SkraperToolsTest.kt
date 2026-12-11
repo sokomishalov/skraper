@@ -20,6 +20,10 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.io.Buffer
+import kotlinx.io.readString
+import kotlinx.io.writeString
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.client.ProxyType
 import ru.sokomishalov.skraper.model.Post
@@ -150,10 +154,75 @@ class SkraperToolsTest {
             assertFalse(result.isError, result.text)
             val saved = File(result.json()["path"].asText())
             assertTrue(saved.isFile && saved.length() > 0, "saved file: $saved")
-            assertEquals(dir.absolutePath, saved.parentFile.absolutePath)
+            assertEquals(dir.canonicalPath, saved.parentFile.path)
+            assertEquals("${mediaFileName("https://news.ycombinator.com/y18.svg")}.svg", saved.name)
+
+            // the same url again never overwrites the first file
+            saved.writeText("keep me")
+            val second = File(SkraperTools.downloadMedia("https://news.ycombinator.com/y18.svg", dir = dir.absolutePath, type = "image").json()["path"].asText())
+            assertEquals("${mediaFileName("https://news.ycombinator.com/y18.svg")}_1.svg", second.name)
+            assertEquals("keep me", saved.readText())
         } finally {
             dir.parentFile.parentFile.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `media file names are unique per url and keep the last path segment`() {
+        val a = mediaFileName("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        val b = mediaFileName("https://www.youtube.com/watch?v=jNQXAC9IVRw")
+        assertTrue(Regex("watch-[0-9a-f]{8}").matches(a), a)
+        assertTrue(Regex("watch-[0-9a-f]{8}").matches(b), b)
+        assertTrue(a != b, "query-only difference must change the name: $a")
+        assertEquals(a, mediaFileName("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+
+        assertTrue(Regex("picture-[0-9a-f]{8}").matches(mediaFileName("https://cdn.example.com/img/picture.jpg?w=100")))
+        assertTrue(Regex("media-[0-9a-f]{8}").matches(mediaFileName("https://example.com/")))
+    }
+
+    @Test
+    fun `media file names cannot traverse out of the dir`() {
+        listOf(
+            "https://example.com/..%2F..%2F..%2Fetc%2Fpasswd",
+            "https://example.com/a/../../..",
+            "https://example.com/%2e%2e",
+            "https://example.com/x/..\\..\\evil.sh",
+            "../../etc/passwd",
+        ).forEach { url ->
+            val name = mediaFileName(url)
+            assertTrue(Regex("[A-Za-z0-9_-]+-[0-9a-f]{8}").matches(name), "$url -> $name")
+            assertFalse(name.startsWith(".") || name.startsWith("-"), "$url -> $name")
+        }
+    }
+
+    @Test
+    fun `reserved file names skip existing files and running downloads`() {
+        val dir = Files.createTempDirectory("skraper-mcp-names").toFile().canonicalFile
+        try {
+            File(dir, "clip-0000abcd.mp4").writeText("x")
+            assertEquals("clip-0000abcd_1", SkraperTools.reserveFileName(dir, "clip-0000abcd"))
+            // still reserved (download running): the next call picks another name
+            assertEquals("clip-0000abcd_2", SkraperTools.reserveFileName(dir, "clip-0000abcd"))
+            assertEquals("fresh-0000abcd", SkraperTools.reserveFileName(dir, "fresh-0000abcd"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `serve returns on immediate EOF`() = runBlocking {
+        withTimeout(10_000) { serve(buildServer(), Buffer(), Buffer()) }
+    }
+
+    @Test
+    fun `serve answers initialize then returns on EOF`() = runBlocking {
+        val input = Buffer().apply {
+            writeString("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}""" + "\n")
+        }
+        val output = Buffer()
+        withTimeout(10_000) { serve(buildServer(), input, output) }
+        val response = output.readString()
+        assertTrue("\"serverInfo\"" in response, response)
     }
 
     @Test

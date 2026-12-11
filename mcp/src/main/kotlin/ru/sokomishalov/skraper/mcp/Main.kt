@@ -26,6 +26,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.asSink
 import kotlinx.io.asSource
+import kotlinx.io.Sink
+import kotlinx.io.Source
 import kotlinx.io.buffered
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.client.ProxyConfig
@@ -57,15 +59,23 @@ fun main() {
     // the module has okhttp and no ktor client on the classpath, so the auto-detected client is OkHttp: supports authenticated and SOCKS proxies
     Skrapers.configure(config)
 
-    val transport = StdioServerTransport(System.`in`.asSource().buffered(), mcpOut.asSink().buffered())
     runBlocking {
-        val session = buildServer().createSession(transport)
-        val closed = CompletableDeferred<Unit>()
-        session.onClose { closed.complete(Unit) }
-        closed.await()
+        serve(buildServer(), System.`in`.asSource().buffered(), mcpOut.asSink().buffered())
     }
     // OkHttp dispatcher threads are non-daemon and idle for up to a minute: exit as soon as the client closes stdin
     exitProcess(0)
+}
+
+/**
+ * Serves one MCP session over [input]/[output] and returns when the transport closes (EOF on [input]).
+ */
+internal suspend fun serve(server: Server, input: Source, output: Sink) {
+    val transport = StdioServerTransport(input, output)
+    val closed = CompletableDeferred<Unit>()
+    // registered before createSession starts reading: an immediate EOF would otherwise close the transport before anyone listens
+    transport.onClose { closed.complete(Unit) }
+    server.createSession(transport)
+    closed.await()
 }
 
 internal fun buildServer(): Server = Server(
