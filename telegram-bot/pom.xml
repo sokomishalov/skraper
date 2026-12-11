@@ -14,9 +14,9 @@
     <version>${revision}</version>
 
     <properties>
-        <spring-boot.version>2.7.18</spring-boot.version>
-        <telegram-bots.version>6.9.7.1</telegram-bots.version>
-        <logbook.version>2.16.0</logbook.version>
+        <spring-boot.version>3.5.16</spring-boot.version>
+        <telegram-bots.version>10.4.0</telegram-bots.version>
+        <logbook.version>3.12.3</logbook.version>
         <maven.deploy.skip>true</maven.deploy.skip>
     </properties>
 
@@ -39,7 +39,12 @@
 
         <dependency>
             <groupId>org.telegram</groupId>
-            <artifactId>telegrambots-spring-boot-starter</artifactId>
+            <artifactId>telegrambots-springboot-longpolling-starter</artifactId>
+            <version>${telegram-bots.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.telegram</groupId>
+            <artifactId>telegrambots-client</artifactId>
             <version>${telegram-bots.version}</version>
         </dependency>
 
@@ -84,6 +89,28 @@
 
     <dependencyManagement>
         <dependencies>
+            <!-- declared before spring-boot-dependencies so skrapers' versions win over Boot's older ones -->
+            <dependency>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-bom</artifactId>
+                <version>${kotlin.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.jetbrains.kotlinx</groupId>
+                <artifactId>kotlinx-coroutines-bom</artifactId>
+                <version>${kotlinx-coroutines.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.fasterxml.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
@@ -117,8 +144,9 @@
                 <version>${kotlin.version}</version>
                 <configuration>
                     <jvmTarget>${java.version}</jvmTarget>
+                    <jdkRelease>${java.version}</jdkRelease>
                     <args>
-                        <arg>-Xopt-in=kotlinx.coroutines.DelicateCoroutinesApi</arg>
+                        <arg>-opt-in=kotlinx.coroutines.DelicateCoroutinesApi</arg>
                     </args>
                     <compilerPlugins>
                         <plugin>spring</plugin>

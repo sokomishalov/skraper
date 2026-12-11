@@ -15,30 +15,26 @@
  */
 package ru.sokomishalov.skraper.bot.telegram.service
 
+import org.springframework.beans.factory.InitializingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
-import org.telegram.telegrambots.meta.api.methods.BotApiMethod
-import org.telegram.telegrambots.meta.api.methods.GetMe
 import org.telegram.telegrambots.meta.api.methods.updates.SetWebhook
-import org.telegram.telegrambots.meta.api.objects.Update
-import org.telegram.telegrambots.starter.SpringWebhookBot
+import org.telegram.telegrambots.meta.generics.TelegramClient
 import ru.sokomishalov.skraper.bot.telegram.autoconfigure.BotProperties
 import ru.sokomishalov.skraper.bot.telegram.web.WebhookController
 
 /**
+ * Registers the webhook on startup, updates are received by [WebhookController].
+ *
  * @author sokomishalov
  */
-
 @Component
 @ConditionalOnProperty("skraper.bot.mode", havingValue = "WEBHOOK", matchIfMissing = false)
 class WebhookSkraperBot(
-    private val botProperties: BotProperties
-) : SpringWebhookBot(SetWebhook.builder().url(botProperties.webhookUrl).build(), botProperties.token) {
-    override fun getBotUsername(): String = botProperties.username
-    override fun getBotPath(): String = "/webhook"
-
-    /**
-     * hook is invoked in [WebhookController]
-     */
-    override fun onWebhookUpdateReceived(update: Update): BotApiMethod<*> = GetMe()
+    private val botProperties: BotProperties,
+    private val telegramClient: TelegramClient
+) : InitializingBean {
+    override fun afterPropertiesSet() {
+        telegramClient.execute(SetWebhook.builder().url(botProperties.webhookUrl).build())
+    }
 }

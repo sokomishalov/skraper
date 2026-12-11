@@ -18,26 +18,28 @@ package ru.sokomishalov.skraper.bot.telegram.service
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
-import org.springframework.context.annotation.Primary
 import org.springframework.stereotype.Component
-import org.telegram.telegrambots.bots.TelegramLongPollingBot
+import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer
+import org.telegram.telegrambots.longpolling.starter.SpringLongPollingBot
+import org.telegram.telegrambots.longpolling.util.DefaultLongPollingUpdateConsumer
 import org.telegram.telegrambots.meta.api.objects.Update
+import org.telegram.telegrambots.meta.generics.TelegramClient
 import ru.sokomishalov.skraper.bot.telegram.autoconfigure.BotProperties
 
 /**
+ * Registered by the telegrambots long polling starter.
+ *
  * @author sokomishalov
  */
-
 @Component
-@Primary
-@ConditionalOnMissingBean(WebhookSkraperBot::class)
 @ConditionalOnProperty("skraper.bot.mode", havingValue = "LONG_POLLING", matchIfMissing = true)
 class LongPollingSkraperBot(
     private val bot: SkraperBot,
-    private val botProperties: BotProperties
-) : TelegramLongPollingBot(botProperties.token) {
-    override fun getBotUsername(): String = botProperties.username
-    override fun onUpdateReceived(update: Update): Unit = GlobalScope.launch(IO) { with(bot) { receive(update) }.also { send(it) } }.let { }
+    private val botProperties: BotProperties,
+    private val telegramClient: TelegramClient
+) : DefaultLongPollingUpdateConsumer(), SpringLongPollingBot {
+    override fun getBotToken(): String = botProperties.token
+    override fun getUpdatesConsumer(): LongPollingUpdateConsumer = this
+    override fun consume(update: Update): Unit = GlobalScope.launch(IO) { telegramClient.send(bot.receive(update)) }.let { }
 }

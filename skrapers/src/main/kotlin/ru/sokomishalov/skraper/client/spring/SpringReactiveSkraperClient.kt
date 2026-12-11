@@ -17,7 +17,6 @@ package ru.sokomishalov.skraper.client.spring
 
 import kotlinx.coroutines.reactive.awaitFirst
 import org.springframework.http.HttpMethod
-import org.springframework.http.HttpMethod.GET
 import org.springframework.web.reactive.function.client.*
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.HttpResponse
@@ -39,7 +38,7 @@ class SpringReactiveSkraperClient(
         return request.exchange { response ->
             response.toEntity<ByteArray>().awaitFirst().let {
                 HttpResponse(
-                    status = it.statusCodeValue,
+                    status = it.statusCode.value(),
                     headers = it.headers.toSingleValueMap(),
                     body = it.body
                 )
@@ -53,7 +52,7 @@ class SpringReactiveSkraperClient(
 
     private suspend fun <T : Any> HttpRequest.exchange(responseHandler: suspend (ClientResponse) -> T): T {
         return webClient
-            .method(HttpMethod.resolve(method.name) ?: GET)
+            .method(HttpMethod.valueOf(method.name))
             .uri(URI(url))
             .headers { headers.forEach { (k, v) -> it[k] = v } }
             .apply { body?.let { bodyValue(it) } }
@@ -61,18 +60,24 @@ class SpringReactiveSkraperClient(
     }
 
     companion object {
+        /**
+         * Built on first access only: the default reactor-netty connector needs spring-context
+         * (SmartLifecycle) since Spring 6.1, so a client built from a custom [WebClient] must not trigger it.
+         */
         @JvmStatic
-        val DEFAULT_CLIENT: WebClient = WebClient
-            .builder()
-            .exchangeStrategies(ExchangeStrategies
+        val DEFAULT_CLIENT: WebClient by lazy {
+            WebClient
                 .builder()
-                .codecs { cc ->
-                    cc.defaultCodecs().apply {
-                        maxInMemorySize(-1)
+                .exchangeStrategies(ExchangeStrategies
+                    .builder()
+                    .codecs { cc ->
+                        cc.defaultCodecs().apply {
+                            maxInMemorySize(-1)
+                        }
                     }
-                }
+                    .build()
+                )
                 .build()
-            )
-            .build()
+        }
     }
 }

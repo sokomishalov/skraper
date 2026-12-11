@@ -16,7 +16,7 @@
     <name>skrapers</name>
 
     <properties>
-        <reactor-netty.version>1.1.31</reactor-netty.version>
+        <reactor-netty.version>1.2.18</reactor-netty.version>
     </properties>
 
     <dependencies>
@@ -48,7 +48,7 @@
         <!-- OPTIONAL  -->
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
-            <artifactId>okhttp</artifactId>
+            <artifactId>okhttp-jvm</artifactId>
             <version>${okhttp3.version}</version>
             <optional>true</optional>
         </dependency>
@@ -56,6 +56,14 @@
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-webflux</artifactId>
+            <version>${spring.version}</version>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
+            <!-- WebClient's ReactorClientHttpConnector implements SmartLifecycle since Spring 6.1 -->
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
             <version>${spring.version}</version>
             <optional>true</optional>
         </dependency>
@@ -142,6 +150,7 @@
                 <version>${kotlin.version}</version>
                 <configuration>
                     <jvmTarget>${java.version}</jvmTarget>
+                    <jdkRelease>${java.version}</jdkRelease>
                     <args>
                         <arg>-opt-in=kotlinx.coroutines.DelicateCoroutinesApi</arg>
                     </args>
@@ -166,10 +175,6 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <source>8</source>
-                    <target>8</target>
-                </configuration>
             </plugin>
         </plugins>
     </build>

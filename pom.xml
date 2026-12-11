@@ -10,24 +10,40 @@
     <packaging>pom</packaging>
 
     <properties>
-        <revision>0.14.0</revision>
+        <revision>0.15.0-SNAPSHOT</revision>
 
-        <java.version>1.8</java.version>
-        <kotlin.version>2.4.10</kotlin.version>
+        <java.version>17</java.version>
+        <kotlin.version>2.4.21</kotlin.version>
 
         <kotlinx-coroutines.version>1.11.0</kotlinx-coroutines.version>
-        <jackson.version>2.22.1</jackson.version>
-        <jsoup.version>1.23.1</jsoup.version>
-        <okhttp3.version>4.12.0</okhttp3.version>
-        <spring.version>5.3.39</spring.version>
-        <ktor.version>2.3.13</ktor.version>
-        <sl4j.version>2.0.17</sl4j.version>
-        <logback.version>1.6.1</logback.version>
+        <jackson.version>2.23.0</jackson.version>
+        <jsoup.version>1.24.1</jsoup.version>
+        <okhttp3.version>5.5.1</okhttp3.version>
+        <spring.version>6.2.19</spring.version>
+        <ktor.version>3.6.2</ktor.version>
+        <sl4j.version>2.0.20</sl4j.version>
+        <logback.version>1.6.8</logback.version>
+        <junit.version>6.1.3</junit.version>
 
-        <flatten-plugin.version>1.8.0</flatten-plugin.version>
-        <license-plugin.version>4.6</license-plugin.version>
-        <git-commit-id-plugin.version>4.9.10</git-commit-id-plugin.version>
-        <dokka-plugin.version>1.9.20</dokka-plugin.version>
+        <flatten-plugin.version>1.10.1</flatten-plugin.version>
+        <license-plugin.version>5.1.2</license-plugin.version>
+        <git-commit-id-plugin.version>10.1.0</git-commit-id-plugin.version>
+        <dokka-plugin.version>2.3.1</dokka-plugin.version>
+        <compiler-plugin.version>3.16.0</compiler-plugin.version>
+        <surefire-plugin.version>3.6.1</surefire-plugin.version>
+        <!-- Live tests (real third-party sites) are tagged "live": excluded by default, run alone with -Plive -->
+        <surefire.groups></surefire.groups>
+        <surefire.excludedGroups>live</surefire.excludedGroups>
+        <assembly-plugin.version>3.8.0</assembly-plugin.version>
+        <resources-plugin.version>3.5.0</resources-plugin.version>
+        <jar-plugin.version>3.5.1</jar-plugin.version>
+        <install-plugin.version>3.2.0</install-plugin.version>
+        <deploy-plugin.version>3.2.0</deploy-plugin.version>
+        <clean-plugin.version>3.5.0</clean-plugin.version>
+        <source-plugin.version>3.4.0</source-plugin.version>
+        <javadoc-plugin.version>3.12.0</javadoc-plugin.version>
+        <gpg-plugin.version>3.2.8</gpg-plugin.version>
+        <central-publishing-plugin.version>0.12.0</central-publishing-plugin.version>
     </properties>
 
     <name>Skraper</name>
@@ -55,6 +71,18 @@
         <connection>scm:git:git://github.com/sokomishalov/skraper.git</connection>
         <developerConnection>scm:git:ssh://github.com/sokomishalov/skraper.git</developerConnection>
     </scm>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <build>
         <plugins>
@@ -87,16 +115,67 @@
         <pluginManagement>
             <plugins>
                 <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${compiler-plugin.version}</version>
+                    <configuration>
+                        <release>${java.version}</release>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${surefire-plugin.version}</version>
+                    <configuration>
+                        <groups>${surefire.groups}</groups>
+                        <excludedGroups>${surefire.excludedGroups}</excludedGroups>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-assembly-plugin</artifactId>
+                    <version>${assembly-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-resources-plugin</artifactId>
+                    <version>${resources-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>${jar-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-install-plugin</artifactId>
+                    <version>${install-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-deploy-plugin</artifactId>
+                    <version>${deploy-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-clean-plugin</artifactId>
+                    <version>${clean-plugin.version}</version>
+                </plugin>
+                <plugin>
                     <!-- mvn license:format -->
                     <groupId>com.mycila</groupId>
                     <artifactId>license-maven-plugin</artifactId>
                     <version>${license-plugin.version}</version>
                     <configuration>
-                        <header>header.txt</header>
-                        <includes>
-                            <include>**/*.kt</include>
-                            <include>**/*.java</include>
-                        </includes>
+                        <licenseSets>
+                            <licenseSet>
+                                <header>header.txt</header>
+                                <includes>
+                                    <include>**/*.kt</include>
+                                    <include>**/*.java</include>
+                                </includes>
+                            </licenseSet>
+                        </licenseSets>
                     </configuration>
                 </plugin>
             </plugins>
@@ -113,6 +192,18 @@
                 <module>skrapers</module>
                 <module>cli</module>
                 <module>telegram-bot</module>
+            </modules>
+        </profile>
+        <profile>
+            <!-- Runs ONLY the tests tagged "live" (hit real third-party sites); they all live in skrapers.
+                 Explicit activation disables the default profile, hence the module list. -->
+            <id>live</id>
+            <properties>
+                <surefire.groups>live</surefire.groups>
+                <surefire.excludedGroups></surefire.excludedGroups>
+            </properties>
+            <modules>
+                <module>skrapers</module>
             </modules>
         </profile>
         <profile>
@@ -137,7 +228,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-source-plugin</artifactId>
-                        <version>3.3.0</version>
+                        <version>${source-plugin.version}</version>
                         <executions>
                             <execution>
                                 <id>attach-sources</id>
@@ -150,7 +241,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-javadoc-plugin</artifactId>
-                        <version>3.6.3</version>
+                        <version>${javadoc-plugin.version}</version>
                         <executions>
                             <execution>
                                 <id>attach-javadocs</id>
@@ -185,7 +276,7 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
-                        <version>3.1.0</version>
+                        <version>${gpg-plugin.version}</version>
                         <executions>
                             <execution>
                                 <id>sign-artifacts</id>
@@ -199,7 +290,7 @@
                     <plugin>
                         <groupId>org.sonatype.central</groupId>
                         <artifactId>central-publishing-maven-plugin</artifactId>
-                        <version>0.11.0</version>
+                        <version>${central-publishing-plugin.version}</version>
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>

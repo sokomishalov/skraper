@@ -34,6 +34,7 @@ import ru.sokomishalov.skraper.internal.consts.DEFAULT_CONNECTION_TIMEOUT
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_READ_TIMEOUT
 import ru.sokomishalov.skraper.internal.nio.aWrite
 import java.io.File
+import java.nio.ByteBuffer
 import io.ktor.client.statement.HttpResponse as KtorHttpResponse
 
 class KtorSkraperClient(
@@ -53,18 +54,15 @@ class KtorSkraperClient(
     }
 
     override suspend fun download(request: HttpRequest, destFile: File) {
-        request
-            .call()
-            .bodyAsChannel()
-            .run {
-                flow {
-                    consumeEachBufferRange { buf, last ->
-                        emit(buf)
-                        !last
-                    }
-                }
+        val channel = request.call().bodyAsChannel()
+        flow {
+            while (true) {
+                val buf = ByteBuffer.allocate(DEFAULT_BUFFER_SIZE)
+                if (channel.readAvailable(buf) == -1) break
+                buf.flip()
+                if (buf.hasRemaining()) emit(buf)
             }
-            .aWrite(destFile)
+        }.aWrite(destFile)
     }
 
     private suspend fun HttpRequest.call(): KtorHttpResponse {

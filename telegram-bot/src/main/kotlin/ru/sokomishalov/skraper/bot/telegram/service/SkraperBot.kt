@@ -23,13 +23,13 @@ package ru.sokomishalov.skraper.bot.telegram.service
 import kotlinx.coroutines.flow.firstOrNull
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import org.telegram.telegrambots.meta.api.methods.PartialBotApiMethod
+import org.telegram.telegrambots.meta.api.methods.botapimethods.PartialBotApiMethod
 import org.telegram.telegrambots.meta.api.methods.send.*
 import org.telegram.telegrambots.meta.api.objects.InputFile
-import org.telegram.telegrambots.meta.api.objects.Message
 import org.telegram.telegrambots.meta.api.objects.Update
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo
+import org.telegram.telegrambots.meta.api.objects.message.Message
 import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.internal.net.path
@@ -106,11 +106,12 @@ class SkraperBot {
     }
 
     private fun sendText(message: Message, msg: String): SendMessage {
-        return SendMessage().apply {
-            chatId = message.chatId.toString()
-            text = msg
-            replyToMessageId = message.messageId
-        }
+        return SendMessage
+            .builder()
+            .chatId(message.chatId)
+            .text(msg)
+            .replyToMessageId(message.messageId)
+            .build()
     }
 
     private fun sendMedia(
@@ -122,47 +123,41 @@ class SkraperBot {
             1 -> {
                 val (media, file) = attachments.entries.first()
                 when (media) {
-                    is Image -> SendPhoto().apply {
-                        replyToMessageId = message.messageId
-                        chatId = message.chatId.toString()
-                        photo = InputFile(file, file.nameWithoutExtension)
-                    }
-                    is Video -> SendVideo().apply {
-                        replyToMessageId = message.messageId
-                        chatId = message.chatId.toString()
-                        video = InputFile(file, file.nameWithoutExtension)
-                    }
-                    is Audio -> SendAudio().apply {
-                        replyToMessageId = message.messageId
-                        chatId = message.chatId.toString()
-                        audio = InputFile(file, file.nameWithoutExtension)
-                    }
-                    is UnknownMedia -> SendMessage().apply {
-                        replyToMessageId = message.messageId
-                        chatId = message.chatId.toString()
-                        text = media.url
-                    }
+                    is Image -> SendPhoto
+                        .builder()
+                        .replyToMessageId(message.messageId)
+                        .chatId(message.chatId)
+                        .photo(InputFile(file, file.nameWithoutExtension))
+                        .build()
+                    is Video -> SendVideo
+                        .builder()
+                        .replyToMessageId(message.messageId)
+                        .chatId(message.chatId)
+                        .video(InputFile(file, file.nameWithoutExtension))
+                        .build()
+                    is Audio -> SendAudio
+                        .builder()
+                        .replyToMessageId(message.messageId)
+                        .chatId(message.chatId)
+                        .audio(InputFile(file, file.nameWithoutExtension))
+                        .build()
+                    is UnknownMedia -> sendText(message, media.url)
                 }
             }
             else -> {
-                SendMediaGroup().apply {
-                    replyToMessageId = message.messageId
-                    chatId = message.chatId.toString()
-                    medias = attachments.mapNotNull { (media, file) ->
+                SendMediaGroup
+                    .builder()
+                    .replyToMessageId(message.messageId)
+                    .chatId(message.chatId)
+                    .medias(attachments.mapNotNull { (media, file) ->
                         when (media) {
-                            is Image -> InputMediaPhoto().apply {
-                                setMedia(file, file.nameWithoutExtension)
-                            }
-                            is Video -> InputMediaVideo().apply {
-                                setMedia(file, file.nameWithoutExtension)
-                            }
-                            is Audio -> InputMediaPhoto().apply {
-                                setMedia(file, file.nameWithoutExtension)
-                            }
+                            is Image -> InputMediaPhoto(file, file.nameWithoutExtension)
+                            is Video -> InputMediaVideo(file, file.nameWithoutExtension)
+                            is Audio -> InputMediaPhoto(file, file.nameWithoutExtension)
                             is UnknownMedia -> null
                         }
-                    }
-                }
+                    })
+                    .build()
             }
         }
     }

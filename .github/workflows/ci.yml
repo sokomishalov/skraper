@@ -5,9 +5,17 @@ on:
     branches: [ master ]
   pull_request:
     branches: [ master ]
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
+  # The gate: everything except tests tagged "live" (those hit real third-party sites).
   build:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -15,8 +23,45 @@ jobs:
       - name: Setup JDK
         uses: actions/setup-java@v4
         with:
-          java-version: 8
+          java-version: 25
           distribution: temurin
           cache: maven
       - name: Build and test
-        run: ./mvnw clean test
+        run: ./mvnw -B clean verify
+
+  # Non-blocking: live provider tests never fail the job, broken providers are reported instead.
+  providers:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: 25
+          distribution: temurin
+          cache: maven
+      - name: Run live provider tests
+        run: ./mvnw -B test -pl skrapers -am -Plive -Dmaven.test.failure.ignore=true
+      - name: Providers report
+        if: always()
+        run: python3 .github/scripts/providers-report.py providers-report.md
+      - name: Comment on pull request
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          marker='<!-- skraper-providers-report -->'
+          id=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate \
+            --jq ".[] | select(.body | contains(\"${marker}\")) | .id" | head -n1)
+          if [ -n "${id}" ]; then
+            gh api --method PATCH "repos/${REPO}/issues/comments/${id}" -F body=@providers-report.md
+          else
+            gh api --method POST "repos/${REPO}/issues/${PR_NUMBER}/comments" -F body=@providers-report.md
+          fi

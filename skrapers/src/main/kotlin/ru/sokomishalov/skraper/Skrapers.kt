@@ -221,7 +221,7 @@ object Skrapers {
             spiClient != null -> spiClient
             classPathCheck("io.ktor.client.HttpClient") -> KtorSkraperClient()
             classPathCheck("okhttp3.OkHttpClient") -> OkHttpSkraperClient()
-            classPathCheck("org.springframework.web.reactive.function.client.WebClient", "kotlinx.coroutines.reactor.ReactorContext") -> SpringReactiveSkraperClient()
+            classPathCheck("org.springframework.web.reactive.function.client.WebClient", "org.springframework.context.SmartLifecycle", "kotlinx.coroutines.reactor.ReactorContext") -> SpringReactiveSkraperClient()
             else -> DefaultBlockingSkraperClient
         }
     }

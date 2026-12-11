@@ -15,6 +15,7 @@
  */
 package ru.sokomishalov.skraper.util;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ru.sokomishalov.skraper.Skraper;
 import ru.sokomishalov.skraper.model.PageInfo;
@@ -27,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static ru.sokomishalov.skraper.util.JavaInterop.callBlocking;
 import static ru.sokomishalov.skraper.util.JavaInterop.limitedFlow;
 
+@Tag("live")
 public class JavaInteropTest {
     private final Skraper checkSkraper = new PikabuSkraper();
     private final String checkPath = "/best";
