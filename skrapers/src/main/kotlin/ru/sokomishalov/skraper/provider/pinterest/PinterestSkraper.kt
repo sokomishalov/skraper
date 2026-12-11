@@ -25,7 +25,7 @@ import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.urlHostOrNull
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.buildFullURL
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Media
@@ -61,7 +61,7 @@ open class PinterestSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return url.urlHostOrNull()?.let { PINTEREST_HOST.matches(it) } == true
+        return url.urlHostMatches(*PINTEREST_DOMAINS)
     }
 
     override suspend fun resolve(media: Media): Media {
@@ -74,7 +74,12 @@ open class PinterestSkraper @JvmOverloads constructor(
     companion object {
         const val BASE_URL: String = "https://www.pinterest.com"
 
-        // pinterest.<tld> with optional subdomains: pinterest.com, ru.pinterest.com, pinterest.ru, pinterest.co.uk, pinterest.com.au ...
-        private val PINTEREST_HOST = Regex("^(?:[a-z0-9-]+\\.)*pinterest\\.(?:[a-z]{2,3}|co\\.[a-z]{2}|com\\.[a-z]{2})$")
+        // Pinterest's own domains (each redirects to <country>.pinterest.com) and their subdomains: www., ru. ...
+        private val PINTEREST_DOMAINS = arrayOf(
+            "pinterest.com", "pinterest.at", "pinterest.ca", "pinterest.ch", "pinterest.cl", "pinterest.co.kr",
+            "pinterest.co.uk", "pinterest.com.au", "pinterest.com.mx", "pinterest.de", "pinterest.dk", "pinterest.es",
+            "pinterest.fr", "pinterest.ie", "pinterest.it", "pinterest.jp", "pinterest.nz", "pinterest.ph",
+            "pinterest.pt", "pinterest.ru", "pinterest.se",
+        )
     }
 }

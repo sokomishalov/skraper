@@ -101,9 +101,11 @@ open class MastodonSkraper @JvmOverloads constructor(
         val host = parsed.host.lowercase()
         if (parsed.protocol !in setOf("http", "https") || host.isBlank()) return false
         if (host.hostMatches(*HOSTS_OF_OTHER_PROVIDERS)) return false
-        // feeds (`/@user.rss`, `/tags/tag.rss`, `/users/user/feed` ...) are left to RssSkraper, registered right after this one
-        if (url.isFeedUrl()) return false
-        return SUPPORTED_PATH.containsMatchIn(parsed.path.orEmpty())
+        val path = parsed.path.orEmpty()
+        // feeds (`/@user.rss`, `/tags/tag.rss`, `/users/user/feed` ...) are left to RssSkraper, registered right after this one;
+        // a plain profile or hashtag literally named like a feed (`/tags/rss`, `/users/feed`) stays here
+        if (url.isFeedUrl() && !PLAIN_PATH.matches(path)) return false
+        return SUPPORTED_PATH.containsMatchIn(path)
     }
 
     override suspend fun resolve(media: Media): Media = media
@@ -156,6 +158,7 @@ open class MastodonSkraper @JvmOverloads constructor(
         val INSTANCE_TTL: Duration = Duration.ofHours(1)
         const val PAGE_SIZE: Int = 40
         val SUPPORTED_PATH = Regex("^/@[^/]+/?$|^/users/[^/]+/?$|^/tags/[^/]+/?$")
+        val PLAIN_PATH = Regex("^/(?:@|users/|tags/)[^/.]+/?$")
         val HOSTS_OF_OTHER_PROVIDERS = arrayOf("tiktok.com", "youtube.com", "medium.com", "threads.com", "threads.net", "substack.com")
     }
 }

@@ -80,7 +80,7 @@ class SkrapersRoutingTest {
         Case(
             PinterestSkraper(NoNetworkClient),
             listOf("https://www.pinterest.com/nasa/", "https://ru.pinterest.com/nasa/", "https://www.pinterest.ru/pin/1/", "https://www.pinterest.co.uk/nasa/", "https://pinterest.com.au/nasa/", "https://www.pinterest.de/nasa/"),
-            listOf("https://pinterest.evil.io/nasa", "https://mypinterest.com/nasa", "https://pinterest-clone.com/nasa", "https://pinterest.com.evil.io/nasa")
+            listOf("https://pinterest.evil.io/nasa", "https://mypinterest.com/nasa", "https://pinterest-clone.com/nasa", "https://pinterest.com.evil.io/nasa", "https://pinterest.co.xx/nasa", "https://pinterest.top/nasa", "https://www.pinterest.co.zz/nasa", "https://pinterest.com.xx/nasa")
         ),
         Case(FlickrSkraper(NoNetworkClient), listOf("https://www.flickr.com/photos/nasahqphoto/"), listOf("https://flickr.com.evil.io/photos/x")),
         Case(TumblrSkraper(NoNetworkClient), listOf("https://thedankest.tumblr.com/post/1"), listOf("https://nottumblr.com/x")),
@@ -102,7 +102,7 @@ class SkrapersRoutingTest {
         Case(ThreadsSkraper(NoNetworkClient), listOf("https://www.threads.net/@zuck", "https://threads.com/@zuck"), listOf("https://threads.net.evil.io/@zuck")),
         Case(
             MastodonSkraper(NoNetworkClient),
-            listOf("https://mastodon.social/@Gargron", "https://mastodon.social/users/Gargron", "https://mastodon.social/tags/kotlin"),
+            listOf("https://mastodon.social/@Gargron", "https://mastodon.social/users/Gargron", "https://mastodon.social/tags/kotlin", "https://mastodon.social/tags/rss", "https://mastodon.social/tags/feed/", "https://mastodon.social/users/rss", "https://mastodon.social/users/feed"),
             listOf("https://mastodon.social/@Gargron.rss", "https://mastodon.social/tags/kotlin.rss", "https://mastodon.social/tags/kotlin/index.xml", "https://mastodon.social/users/Gargron/feed", "https://mastodon.social/users/Gargron/statuses/1")
         ),
     )
@@ -129,9 +129,13 @@ class SkrapersRoutingTest {
         assertRoutedTo<RssSkraper>("https://mastodon.social/tags/kotlin/index.xml")
         assertRoutedTo<RssSkraper>("https://news.ycombinator.com/rss")
         assertRoutedTo<MastodonSkraper>("https://mastodon.social/@Gargron")
+        assertRoutedTo<MastodonSkraper>("https://mastodon.social/tags/rss")
+        assertRoutedTo<MastodonSkraper>("https://mastodon.social/tags/feed")
         assertRoutedTo<TelegramSkraper>("https://t.me/durov")
         assertRoutedTo<OdnoklassnikiSkraper>("https://ok.ru/group/1")
         assertRoutedTo<PinterestSkraper>("https://www.pinterest.co.uk/nasa/")
+        assertRoutedTo<PinterestSkraper>("https://www.pinterest.co.kr/nasa/")
+        assertRoutedTo<PinterestSkraper>("https://uk.pinterest.com/nasa/")
     }
 
     private inline fun <reified T : Skraper> assertRoutedTo(url: String) {
