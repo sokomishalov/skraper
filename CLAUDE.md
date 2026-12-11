@@ -53,7 +53,7 @@ Pluggable `SkraperClient` interface with optional implementations:
 - `SpringReactiveSkraperClient` (Spring WebFlux)
 - `KtorSkraperClient` (Ktor, used in tests)
 
-Proxy and retries: `Skrapers.configure(SkraperClientConfig(proxy = ProxyConfig.parse("http://user:pass@host:port")), retries = 3)` rebuilds the client (wrapped in `RetryingSkraperClient`) and the providers. HTTP(S) proxies with auth work on JDK (Basic over CONNECT needs `-Djdk.http.auth.tunneling.disabledSchemes=`), OkHttp and Spring; Ktor rejects SOCKS and authenticated proxies; SOCKS works on JDK and OkHttp. ffmpeg gets `-http_proxy` for HTTP proxies only. Downloads fail on non-2xx and never save an HTML page as media.
+Proxy and retries: `Skrapers.configure(SkraperClientConfig(proxy = ProxyConfig.parse("http://user:pass@host:port")), retries = 3)` rebuilds the client (wrapped in `RetryingSkraperClient`) and the providers. Matrix: OkHttp = HTTP(S) with auth, SOCKS without credentials; JDK = HTTP with auth (HTTPS tunnelling Basic needs `-Djdk.http.auth.tunneling.disabledSchemes=`), SOCKS without credentials; Spring = HTTP(S) with auth, no SOCKS; Ktor = unauthenticated HTTP only. ffmpeg downloads (HLS/webm) get `-http_proxy` for HTTP proxies; SOCKS is not applied to ffmpeg. Downloads fail on non-2xx and never save an HTML page as media.
 
 ### Data Models
 
@@ -63,7 +63,7 @@ Proxy and retries: `Skrapers.configure(SkraperClientConfig(proxy = ProxyConfig.p
 
 ## Providers (30 total)
 
-Facebook, Instagram, Twitter, YouTube, TikTok, Telegram, Twitch, Reddit, 9GAG, Pinterest, Flickr, Tumblr, Vimeo, IFunny, Coub, VK, Odnoklassniki, Pikabu
+Facebook, Instagram, Twitter, YouTube, TikTok, Telegram, Twitch, Reddit, 9GAG, Pinterest, Flickr, Tumblr, Vimeo, IFunny, Coub, VK, Odnoklassniki, Pikabu, Bluesky, Hacker News, Substack, Habr, Dzen, Rutube, LinkedIn, SoundCloud, Weibo, Threads, Mastodon, RSS
 
 ## Testing
 

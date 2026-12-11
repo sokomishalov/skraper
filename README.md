@@ -68,6 +68,10 @@ I highly recommend these providers, they work great in tandem with skraper:
 Configure a proxy once for all providers and clients (the client is rebuilt with retries, 3 by default):
 
 ```kotlin
+import ru.sokomishalov.skraper.Skrapers
+import ru.sokomishalov.skraper.client.ProxyConfig
+import ru.sokomishalov.skraper.client.SkraperClientConfig
+
 Skrapers.configure(
     config = SkraperClientConfig(proxy = ProxyConfig.parse("http://user:pass@host:port")),
     retries = 3
@@ -78,13 +82,13 @@ Or from the cli: `./skraper --proxy http://user:pass@host:port reddit /r/memes`.
 
 Proxy support by client:
 
-- JDK `DefaultBlockingSkraperClient`: HTTP(S) and SOCKS; Basic auth over CONNECT requires
-  `-Djdk.http.auth.tunneling.disabledSchemes=`
-- `OkHttpSkraperClient`: HTTP(S) and SOCKS, with authorization
-- `SpringReactiveSkraperClient`: HTTP(S) with authorization; requires `spring-context` on the classpath (Spring 6.1+)
-- `KtorSkraperClient`: rejects SOCKS and authenticated proxies, use OkHttp for those
+- JDK `DefaultBlockingSkraperClient`: HTTP with authorization (Basic over HTTPS tunnelling requires
+  `-Djdk.http.auth.tunneling.disabledSchemes=`), SOCKS without credentials
+- `OkHttpSkraperClient`: HTTP(S) with authorization, SOCKS without credentials
+- `SpringReactiveSkraperClient`: HTTP(S) with authorization, no SOCKS; requires `spring-context` on the classpath (Spring 6.1+)
+- `KtorSkraperClient`: unauthenticated HTTP proxies only, use OkHttp for anything else
 
-Media downloaded through ffmpeg get `-http_proxy` for HTTP proxies (SOCKS proxies and HLS are not supported there).
+ffmpeg downloads (HLS/webm) get `-http_proxy` for HTTP proxies; SOCKS proxies are not applied to ffmpeg (it connects directly).
 
 # Bugs
 
@@ -142,7 +146,7 @@ Examples:
 ```bash
 ./skraper https://9gag.com/hot
 ./skraper reddit /r/memes -n 5 -t csv -o ./reddit/posts
-./skraper instagram /explore/tags/memes -t json
+./skraper telegram /durov -t json
 ./skraper flickr /photos/harrythehawk -t yaml
 ./skraper pinterest /levato/meme -t xml
 ./skraper youtube /user/JetBrainsTV/videos --media-only -n 2
@@ -277,7 +281,7 @@ detects the most suitable implementation by classpath automatically.
 
 Each client implementation accepts a pre-configured underlying http client, which is the right place to set up a proxy.
 As mentioned [above](#a-note-on-proxies), a decent proxy (e.g. [mobileproxy.space](https://mobileproxy.space/?p=269737))
-makes scraping a lot more reliable:
+makes scraping a lot more reliable.
 
 The simplest way is `Skrapers.configure(SkraperClientConfig(proxy = ProxyConfig.parse("http://user:pass@host:port")))`.
 Alternatively pass a pre-configured client:
