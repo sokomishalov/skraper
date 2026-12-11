@@ -25,7 +25,7 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.internal.cache.ExpiringCache
 import ru.sokomishalov.skraper.internal.cache.withRetryOnStale
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
@@ -69,8 +69,7 @@ open class WeiboSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        val host = runCatching { url.host }.getOrNull() ?: return false
-        return host == "weibo.com" || host.endsWith(".weibo.com") || host == "weibo.cn" || host.endsWith(".weibo.cn")
+        return url.urlHostMatches("weibo.com", "weibo.cn")
     }
 
     override suspend fun resolve(media: Media): Media = media

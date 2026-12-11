@@ -24,13 +24,17 @@ import ru.sokomishalov.skraper.model.Post
  */
 
 fun BlueskySkraper.getUserPosts(handle: String): Flow<Post> {
-    return getPosts(path = "/profile/$handle")
+    return getPosts(path = "/profile/${handle.removePrefix("@")}")
 }
 
 suspend fun BlueskySkraper.getUserInfo(handle: String): PageInfo? {
-    return getPageInfo(path = "/profile/$handle")
+    return getPageInfo(path = "/profile/${handle.removePrefix("@")}")
 }
 
 fun BlueskySkraper.getHashtagPosts(tag: String): Flow<Post> {
     return getPosts(path = "/hashtag/${tag.removePrefix("#")}")
+}
+
+fun BlueskySkraper.getTagPosts(tag: String): Flow<Post> {
+    return getHashtagPosts(tag = tag)
 }

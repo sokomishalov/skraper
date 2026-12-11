@@ -26,7 +26,7 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 
 open class OdnoklassnikiSkraper @JvmOverloads constructor(
@@ -42,7 +42,7 @@ open class OdnoklassnikiSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "ok.ru" in url.host
+        return url.urlHostMatches(*HOSTS)
     }
 
     override suspend fun resolve(media: Media): Media {
@@ -67,5 +67,6 @@ open class OdnoklassnikiSkraper @JvmOverloads constructor(
 
     companion object {
         const val BASE_URL: String = "https://ok.ru"
+        private val HOSTS = arrayOf("ok.ru", "odnoklassniki.ru")
     }
 }

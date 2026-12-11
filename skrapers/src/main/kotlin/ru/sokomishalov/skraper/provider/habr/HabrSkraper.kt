@@ -23,7 +23,7 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostOrNull
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
@@ -63,8 +63,7 @@ open class HabrSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        val host = runCatching { url.host }.getOrNull() ?: return false
-        return (host == "habr.com" || host == "www.habr.com") && "rss" !in url.substringBefore('?').substringAfter("://").split('/').drop(1)
+        return url.urlHostOrNull() in HOSTS && "rss" !in url.substringBefore('?').substringAfter("://").split('/').drop(1)
     }
 
     override suspend fun resolve(media: Media): Media = media
@@ -76,6 +75,8 @@ open class HabrSkraper @JvmOverloads constructor(
     }
 
     companion object {
-        const val API_URL: String = "https://habr.com/kek/v2"
+        private const val API_URL: String = "https://habr.com/kek/v2"
+        // exact list: other habr.com subdomains (qna, career, freelance) are different products
+        private val HOSTS = setOf("habr.com", "www.habr.com")
     }
 }

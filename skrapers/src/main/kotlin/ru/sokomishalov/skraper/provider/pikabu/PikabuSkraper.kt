@@ -26,7 +26,7 @@ import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.consts.WIN_1251_ENCODING
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 
 open class PikabuSkraper @JvmOverloads constructor(
@@ -48,7 +48,7 @@ open class PikabuSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "pikabu.ru" in url.host
+        return url.urlHostMatches("pikabu.ru")
     }
 
     override suspend fun resolve(media: Media): Media {

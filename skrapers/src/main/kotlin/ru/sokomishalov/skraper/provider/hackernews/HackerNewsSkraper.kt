@@ -23,11 +23,12 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
 import ru.sokomishalov.skraper.model.buildFullURL
+import ru.sokomishalov.skraper.provider.rss.isFeedUrl
 
 /**
  * Hacker News: lists through the Algolia HN Search API (page pagination), user info through the Firebase API.
@@ -66,7 +67,8 @@ open class HackerNewsSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return runCatching { url.host }.getOrNull() == "news.ycombinator.com"
+        // the front page feed (news.ycombinator.com/rss) is left to RssSkraper
+        return url.urlHostMatches("news.ycombinator.com") && !url.isFeedUrl()
     }
 
     override suspend fun resolve(media: Media): Media = media
@@ -74,8 +76,8 @@ open class HackerNewsSkraper @JvmOverloads constructor(
     private fun absolute(path: String): String = if (path.startsWith("http")) path else HackerNewsParser.WEB_URL + "/" + path.trimStart('/')
 
     companion object {
-        const val ALGOLIA_API_URL: String = "https://hn.algolia.com/api/v1"
-        const val FIREBASE_API_URL: String = "https://hacker-news.firebaseio.com/v0"
+        private const val ALGOLIA_API_URL: String = "https://hn.algolia.com/api/v1"
+        private const val FIREBASE_API_URL: String = "https://hacker-news.firebaseio.com/v0"
         private const val PAGE_SIZE: Int = 30
     }
 }

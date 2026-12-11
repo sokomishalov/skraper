@@ -25,7 +25,7 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 
 
@@ -55,7 +55,7 @@ open class NinegagSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "9gag.com" in url.host
+        return url.urlHostMatches("9gag.com")
     }
 
     override suspend fun resolve(media: Media): Media {

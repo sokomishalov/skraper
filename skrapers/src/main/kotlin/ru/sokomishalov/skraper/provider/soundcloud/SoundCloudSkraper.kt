@@ -26,7 +26,7 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.internal.cache.ExpiringCache
 import ru.sokomishalov.skraper.internal.cache.withRetryOnStale
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostOrNull
 import ru.sokomishalov.skraper.model.Audio
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
@@ -68,8 +68,7 @@ open class SoundCloudSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        val host = runCatching { url.host }.getOrNull()?.removePrefix("www.")?.removePrefix("m.") ?: return false
-        return host == "soundcloud.com"
+        return url.urlHostOrNull() in HOSTS
     }
 
     override suspend fun resolve(media: Media): Media {
@@ -127,6 +126,7 @@ open class SoundCloudSkraper @JvmOverloads constructor(
     companion object {
         private const val WEB_URL = SoundCloudParser.WEB_URL
         private const val API_URL = "https://api-v2.soundcloud.com"
+        private val HOSTS = setOf("soundcloud.com", "www.soundcloud.com", "m.soundcloud.com")
         private const val CLIENT_ID_KEY = "client_id"
         private const val PAGE_SIZE = 50
         private val CLIENT_ID_TTL: Duration = Duration.ofHours(12)

@@ -28,8 +28,8 @@ import ru.sokomishalov.skraper.client.fetchJson
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_POSTS_BATCH
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
 import ru.sokomishalov.skraper.internal.net.path
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 
 open class RedditSkraper @JvmOverloads constructor(
@@ -74,7 +74,7 @@ open class RedditSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "reddit.com" in url.host
+        return url.urlHostMatches("reddit.com")
     }
 
     override suspend fun resolve(media: Media): Media {

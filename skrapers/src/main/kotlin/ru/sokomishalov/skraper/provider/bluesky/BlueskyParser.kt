@@ -40,7 +40,8 @@ internal object BlueskyParser {
     /**
      * Posts of a `getAuthorFeed` (`feed[].post`) or `searchPosts` (`posts[]`) response.
      * Feed items that are reposts (`reason` is `app.bsky.feed.defs#reasonRepost`) are skipped:
-     * only the account's own posts are returned. Replies are kept.
+     * only the account's own posts are returned. Replies are not filtered here: [BlueskySkraper] asks the author feed
+     * to exclude them (`posts_no_replies`), hashtag search results may contain them.
      */
     fun parsePosts(json: String): List<Post> {
         val root = json.readJsonNodes() ?: return emptyList()

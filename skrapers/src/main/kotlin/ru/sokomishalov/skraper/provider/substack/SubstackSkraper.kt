@@ -23,7 +23,7 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostOrNull
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
@@ -77,7 +77,7 @@ open class SubstackSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        val host = runCatching { url.host }.getOrNull()?.removePrefix("www.") ?: return false
+        val host = url.urlHostOrNull()?.removePrefix("www.") ?: return false
         return host.endsWith(".substack.com") || SubstackParser.parseHandle(url) != null
     }
 

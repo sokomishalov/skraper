@@ -24,12 +24,14 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.cache.ExpiringCache
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
+import ru.sokomishalov.skraper.internal.net.hostMatches
 import ru.sokomishalov.skraper.internal.string.escapeUrl
 import ru.sokomishalov.skraper.internal.string.unescapeUrl
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
 import ru.sokomishalov.skraper.model.buildFullURL
+import ru.sokomishalov.skraper.provider.rss.isFeedUrl
 import java.io.IOException
 import java.net.URL
 import java.time.Duration
@@ -37,7 +39,8 @@ import java.time.Duration
 /**
  * Mastodon-compatible servers (any instance) through the public REST API, anonymously.
  *
- * Domain-less provider: [supports] is shape-based (`/@user`, `/users/user`, `/tags/tag`).
+ * Domain-less provider: [supports] is shape-based (`/@user`, `/users/user`, `/tags/tag`); feed urls of the same shape
+ * (`/@user.rss`, `/tags/tag.rss` ...) are rejected so they reach the RSS reader. User timelines exclude replies and reblogs.
  * It is registered second-to-last in [Skrapers.providers], so [Skrapers.findSuitable] asks every host-specific
  * provider (tiktok.com/@, youtube.com/@, threads.com/@ ...) first; that order is what keeps them winning.
  * [HOSTS_OF_OTHER_PROVIDERS] is only a small safety net for hosts with the same path shape when this skraper is used standalone.
@@ -97,7 +100,9 @@ open class MastodonSkraper @JvmOverloads constructor(
         val parsed = runCatching { URL(url) }.getOrNull() ?: return false
         val host = parsed.host.lowercase()
         if (parsed.protocol !in setOf("http", "https") || host.isBlank()) return false
-        if (HOSTS_OF_OTHER_PROVIDERS.any { host == it || host.endsWith(".$it") }) return false
+        if (host.hostMatches(*HOSTS_OF_OTHER_PROVIDERS)) return false
+        // feeds (`/@user.rss`, `/tags/tag.rss`, `/users/user/feed` ...) are left to RssSkraper, registered right after this one
+        if (url.isFeedUrl()) return false
         return SUPPORTED_PATH.containsMatchIn(parsed.path.orEmpty())
     }
 
@@ -150,7 +155,7 @@ open class MastodonSkraper @JvmOverloads constructor(
     private companion object {
         val INSTANCE_TTL: Duration = Duration.ofHours(1)
         const val PAGE_SIZE: Int = 40
-        val SUPPORTED_PATH = Regex("^/@[^/]+/?$|^/users/[^/]+|^/tags/[^/]+")
-        val HOSTS_OF_OTHER_PROVIDERS = setOf("tiktok.com", "youtube.com", "medium.com", "threads.com", "threads.net", "substack.com")
+        val SUPPORTED_PATH = Regex("^/@[^/]+/?$|^/users/[^/]+/?$|^/tags/[^/]+/?$")
+        val HOSTS_OF_OTHER_PROVIDERS = arrayOf("tiktok.com", "youtube.com", "medium.com", "threads.com", "threads.net", "substack.com")
     }
 }

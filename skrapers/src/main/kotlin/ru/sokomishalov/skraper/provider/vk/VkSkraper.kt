@@ -30,7 +30,7 @@ import ru.sokomishalov.skraper.internal.consts.WIN_1251_ENCODING
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
 import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByClass
 import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByTag
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.internal.serialization.getString
 import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
 import ru.sokomishalov.skraper.model.*
@@ -81,7 +81,7 @@ open class VkSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return arrayOf("vk.com", "vk.ru").any { it in url.host }
+        return url.urlHostMatches("vk.com", "vk.ru")
     }
 
     override suspend fun resolve(media: Media): Media {

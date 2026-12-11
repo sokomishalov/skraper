@@ -23,7 +23,7 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostOrNull
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
@@ -61,8 +61,7 @@ open class DzenSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        val host = runCatching { url.host }.getOrNull()?.removePrefix("www.") ?: return false
-        return host == "dzen.ru" || host == "zen.yandex.ru"
+        return url.urlHostOrNull() in HOSTS
     }
 
     override suspend fun resolve(media: Media): Media = media
@@ -77,5 +76,6 @@ open class DzenSkraper @JvmOverloads constructor(
 
     companion object {
         private val COOKIES = setOf("zencookie", "yandexuid")
+        private val HOSTS = setOf("dzen.ru", "www.dzen.ru", "zen.yandex.ru", "www.zen.yandex.ru")
     }
 }

@@ -28,7 +28,7 @@ import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.cache.ExpiringCache
 import ru.sokomishalov.skraper.internal.cache.withRetryOnStale
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 import java.net.URLEncoder
 import java.time.Duration
@@ -64,7 +64,7 @@ open class FlickrSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "flickr.com" in url.host
+        return url.urlHostMatches("flickr.com")
     }
 
     override suspend fun resolve(media: Media): Media {

@@ -49,7 +49,8 @@ internal object MastodonParser {
 
     /**
      * Statuses of an account or tag timeline. Reblogs (`reblog != null`) are skipped:
-     * only the account's own statuses are returned. Replies are kept.
+     * only the account's own statuses are returned. Replies are not filtered here: [MastodonSkraper] asks the user timeline
+     * to exclude them (`exclude_replies`), tag timelines may contain them.
      */
     fun parsePosts(json: String): List<Post> {
         val root = json.parse()?.takeIf { it.isArray } ?: return emptyList()

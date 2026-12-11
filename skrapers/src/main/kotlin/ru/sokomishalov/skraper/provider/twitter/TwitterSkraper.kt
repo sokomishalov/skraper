@@ -30,7 +30,7 @@ import ru.sokomishalov.skraper.internal.consts.DEFAULT_ACCEPT_LANGUAGE_HEADER
 import ru.sokomishalov.skraper.internal.consts.USER_AGENT_HEADER
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
 import ru.sokomishalov.skraper.internal.jsoup.extractOpenGraphMedia
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
@@ -59,8 +59,7 @@ open class TwitterSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        val host = runCatching { url.host }.getOrNull() ?: return false
-        return SUPPORTED_HOSTS.any { host == it || host.endsWith(".$it") }
+        return url.urlHostMatches(*SUPPORTED_HOSTS)
     }
 
     /** Never throws for an unreachable, deleted, protected or blocked tweet: the media comes back unchanged (spec 7.7). */
@@ -104,7 +103,7 @@ open class TwitterSkraper @JvmOverloads constructor(
 
     private fun String.username(): String? = trim('/').substringBefore('/').substringBefore('?').ifBlank { null }
 
-    private fun String.isTwimg(): Boolean = runCatching { host.endsWith("twimg.com") }.getOrDefault(false)
+    private fun String.isTwimg(): Boolean = urlHostMatches("twimg.com")
 
     companion object {
         const val BASE_URL: String = "https://x.com"
@@ -115,7 +114,7 @@ open class TwitterSkraper @JvmOverloads constructor(
         /** x.com answers 403 to bot user agents, so a browser one is used. */
         const val USER_AGENT: String = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-        private val SUPPORTED_HOSTS = listOf("x.com", "twitter.com", "t.co")
+        private val SUPPORTED_HOSTS = arrayOf("x.com", "twitter.com", "t.co")
         private val HEADERS = mapOf(USER_AGENT_HEADER to USER_AGENT, ACCEPT_LANGUAGE_HEADER to DEFAULT_ACCEPT_LANGUAGE_HEADER)
     }
 }

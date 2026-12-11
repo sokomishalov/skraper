@@ -25,8 +25,8 @@ import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
+import ru.sokomishalov.skraper.internal.net.urlHostOrNull
 import ru.sokomishalov.skraper.model.buildFullURL
-import ru.sokomishalov.skraper.internal.net.host
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
@@ -46,8 +46,8 @@ open class PinterestSkraper @JvmOverloads constructor(
         val username = segments.firstOrNull() ?: return@flow
         val board = segments.getOrNull(1)?.takeUnless { it.startsWith("_") }
 
-        // The trailing slash on the user feed is mandatory: without it Pinterest answers 400.
-        val feedPath = if (board == null) "/$username/feed.rss/" else "/$username/$board.rss"
+        // user feed: /<user>/feed.rss, board feed: /<user>/<board>.rss
+        val feedPath = if (board == null) "/$username/feed.rss" else "/$username/$board.rss"
         val xml = client.fetchString(HttpRequest(url = BASE_URL.buildFullURL(path = feedPath))) ?: return@flow
 
         emitBatch(PinterestParser.parsePosts(xml, username)) { this }
@@ -61,7 +61,7 @@ open class PinterestSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "pinterest" in url.host
+        return url.urlHostOrNull()?.let { PINTEREST_HOST.matches(it) } == true
     }
 
     override suspend fun resolve(media: Media): Media {
@@ -73,5 +73,8 @@ open class PinterestSkraper @JvmOverloads constructor(
 
     companion object {
         const val BASE_URL: String = "https://www.pinterest.com"
+
+        // pinterest.<tld> with optional subdomains: pinterest.com, ru.pinterest.com, pinterest.ru, pinterest.co.uk, pinterest.com.au ...
+        private val PINTEREST_HOST = Regex("^(?:[a-z0-9-]+\\.)*pinterest\\.(?:[a-z]{2,3}|co\\.[a-z]{2}|com\\.[a-z]{2})$")
     }
 }
