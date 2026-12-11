@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.HttpResponse
 import ru.sokomishalov.skraper.client.HttpStatusException
+import ru.sokomishalov.skraper.client.ProxyType
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.internal.net.openRedirectableConnection
@@ -42,10 +43,21 @@ import java.net.URL
  * (`jdk.http.auth.tunneling.disabledSchemes=Basic`) and this library does not change that global property: to use a
  * Basic-authenticated proxy for https targets either start the JVM with `-Djdk.http.auth.tunneling.disabledSchemes=`
  * or use [ru.sokomishalov.skraper.client.okhttp.OkHttpSkraperClient].
+ * SOCKS proxies work without credentials only: an authenticated SOCKS proxy throws [UnsupportedOperationException].
+ *
+ * [request] returns 4xx/5xx responses with their (error) body, like the other clients; [download] throws for non-2xx.
  */
 class JdkSkraperClient @JvmOverloads constructor(
     private val config: SkraperClientConfig = SkraperClientConfig()
 ) : SkraperClient {
+
+    init {
+        val proxy = config.proxy
+        // the JDK reads SOCKS credentials only from the global Authenticator, so they would be silently dropped
+        if (proxy != null && proxy.type == ProxyType.SOCKS && proxy.username != null) {
+            throw UnsupportedOperationException("SOCKS proxy authentication is not supported by JdkSkraperClient")
+        }
+    }
 
     override suspend fun request(request: HttpRequest): HttpResponse {
         return withContext(IO) {
@@ -57,7 +69,8 @@ class JdkSkraperClient @JvmOverloads constructor(
                 HttpResponse(
                     status = responseCode,
                     headers = headerFields.filterKeys { it != null }.mapValues { (_, v) -> v.toString() },
-                    body = inputStream.readBytes(),
+                    // 4xx/5xx come back as a response like the other clients do; inputStream would throw for them
+                    body = (if (responseCode >= 400) errorStream else inputStream)?.use { it.readBytes() },
                     cookies = parseSetCookies(setCookies)
                 )
             }

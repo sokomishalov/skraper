@@ -104,6 +104,16 @@ class RetryingSkraperClientTest {
     }
 
     @Test
+    fun `backoff is capped at 30 seconds`() {
+        val client = RetryingSkraperClient(FakeClient { HttpResponse() }, initialBackoff = Duration.ofSeconds(10))
+        assertEquals(10_000L, client.backoff(1, null))
+        assertEquals(20_000L, client.backoff(2, null))
+        assertEquals(30_000L, client.backoff(3, null))
+        assertEquals(30_000L, client.backoff(30, null))
+        assertEquals(30_000L, client.backoff(1, mapOf("Retry-After" to "3600")))
+    }
+
+    @Test
     fun `non numeric Retry-After falls back to backoff`() = runBlocking {
         val fake = FakeClient { n -> if (n == 1) HttpResponse(503, mapOf("Retry-After" to "Wed, 21 Oct 2026 07:28:00 GMT")) else HttpResponse(200) }
         val response = RetryingSkraperClient(fake, initialBackoff = fast).request(req)

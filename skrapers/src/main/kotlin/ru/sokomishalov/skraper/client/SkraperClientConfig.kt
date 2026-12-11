@@ -20,6 +20,7 @@ import ru.sokomishalov.skraper.internal.consts.DEFAULT_READ_TIMEOUT
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URI
+import java.net.URISyntaxException
 import java.net.URLDecoder
 import java.time.Duration
 
@@ -46,13 +47,20 @@ data class ProxyConfig @JvmOverloads constructor(
     companion object {
         /**
          * Parses `scheme://[user[:password]@]host:port`; schemes http/https map to HTTP, socks/socks5 to SOCKS.
+         *
+         * `https` is only an alias: the proxy is an HTTP CONNECT proxy spoken to in plain text (https targets are still
+         * tunnelled end-to-end, but the proxy credentials and plain http traffic are not encrypted on the way to the proxy).
+         * User and password must be percent-encoded.
+         *
+         * @throws IllegalArgumentException for an invalid url; the message and cause never contain [url], which may hold a password
          */
         @JvmStatic
         fun parse(url: String): ProxyConfig {
             val uri = try {
                 URI(url.trim())
-            } catch (e: Exception) {
-                throw IllegalArgumentException("Invalid proxy url", e)
+            } catch (e: URISyntaxException) {
+                // e.message and e.input contain the url: keep only the reason, and no cause
+                throw IllegalArgumentException("Invalid proxy url: ${e.reason}")
             }
             val type = when (uri.scheme?.lowercase()) {
                 "http", "https" -> ProxyType.HTTP
@@ -71,7 +79,12 @@ data class ProxyConfig @JvmOverloads constructor(
             )
         }
 
-        private fun String.decode(): String = URLDecoder.decode(replace("+", "%2B"), "UTF-8")
+        private fun String.decode(): String = try {
+            URLDecoder.decode(replace("+", "%2B"), "UTF-8")
+        } catch (e: IllegalArgumentException) {
+            // URLDecoder's message quotes the input
+            throw IllegalArgumentException("Invalid proxy url: user and password must be percent-encoded")
+        }
     }
 }
 

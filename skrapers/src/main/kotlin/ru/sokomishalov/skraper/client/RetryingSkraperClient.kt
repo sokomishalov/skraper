@@ -25,7 +25,7 @@ import java.time.Duration
 /**
  * Decorator that retries transient failures of [delegate]: [retryStatuses] responses and [IOException]s.
  *
- * Backoff doubles after every attempt starting from [initialBackoff]; a numeric `Retry-After` header (seconds, capped at 30 s) wins over it.
+ * Backoff doubles after every attempt starting from [initialBackoff], capped at 30 s; a numeric `Retry-After` header (seconds, also capped at 30 s) wins over it.
  * After [maxAttempts] a retryable response is returned as is, and an exception is rethrown.
  * Coroutine cancellation is never retried.
  */
@@ -71,7 +71,7 @@ class RetryingSkraperClient @JvmOverloads constructor(
         }
     }
 
-    private fun backoff(attempt: Int, headers: Map<String, String>?): Long {
+    internal fun backoff(attempt: Int, headers: Map<String, String>?): Long {
         val retryAfter = headers
             ?.entries
             ?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }
@@ -79,12 +79,12 @@ class RetryingSkraperClient @JvmOverloads constructor(
             ?.trim()
             ?.toLongOrNull()
             ?.takeIf { it >= 0 }
-        if (retryAfter != null) return minOf(retryAfter, MAX_RETRY_AFTER_SECONDS) * 1000
-        return initialBackoff.toMillis() shl (attempt - 1).coerceAtMost(20)
+        if (retryAfter != null) return minOf(retryAfter, MAX_BACKOFF_MILLIS / 1000) * 1000
+        return minOf(initialBackoff.toMillis() shl (attempt - 1).coerceIn(0, 20), MAX_BACKOFF_MILLIS)
     }
 
     private companion object {
-        const val MAX_RETRY_AFTER_SECONDS = 30L
+        const val MAX_BACKOFF_MILLIS = 30_000L
     }
 
 }

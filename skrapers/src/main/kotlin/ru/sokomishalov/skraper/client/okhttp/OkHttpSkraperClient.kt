@@ -48,6 +48,8 @@ import kotlin.coroutines.resumeWithException
  * Huge appreciation to my russian colleague
  * @see <a href="https://github.com/gildor/kotlin-coroutines-okhttp/blob/master/src/main/kotlin/ru/gildor/coroutines/okhttp/CallAwait.kt">CallAwait.kt</a>
  *
+ * Proxies: HTTP(S) with or without credentials, SOCKS without credentials (an authenticated SOCKS proxy throws [UnsupportedOperationException]).
+ *
  * @author sokomishalov
  */
 class OkHttpSkraperClient(
@@ -142,6 +144,10 @@ class OkHttpSkraperClient(
                 .readTimeout(config.readTimeout)
 
             config.proxy?.let { proxy ->
+                // OkHttp has no SOCKS authentication: credentials would be silently dropped
+                if (proxy.type == ProxyType.SOCKS && proxy.username != null) {
+                    throw UnsupportedOperationException("SOCKS proxy authentication is not supported by OkHttpSkraperClient")
+                }
                 builder.proxy(proxy.toJavaProxy())
                 if (proxy.type == ProxyType.HTTP && proxy.username != null) {
                     val credentials = Credentials.basic(proxy.username, proxy.password.orEmpty())
