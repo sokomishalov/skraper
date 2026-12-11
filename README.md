@@ -65,9 +65,12 @@ of the data):
 The `mcp` module is a [Model Context Protocol](https://modelcontextprotocol.io) server (stdio) which lets AI agents
 read posts, page info and media from all the sources above. Requires Java 17+.
 
-Build the fat jar (`mcp/target/skraper-mcp.jar`):
+Download `skraper-mcp.jar` from the [latest release](https://github.com/sokomishalov/skraper/releases/latest)
+or build the fat jar yourself (`mcp/target/skraper-mcp.jar`):
 
 ```bash
+curl -fLO https://github.com/sokomishalov/skraper/releases/latest/download/skraper-mcp.jar
+# or
 ./mvnw clean package -DskipTests=true -pl mcp -am
 ```
 
@@ -111,7 +114,8 @@ Requirements:
 - Java: 17 +
 - Maven (optional, the wrapper `./mvnw` is included)
 
-Build (the result is `cli/target/cli.jar`):
+Download `skraper-cli.jar` from the [latest release](https://github.com/sokomishalov/skraper/releases/latest)
+and run it with `java -jar skraper-cli.jar`, or build it yourself (the result is `cli/target/cli.jar`):
 
 ```bash
 ./mvnw clean package -DskipTests -pl cli -am
@@ -540,6 +544,12 @@ Build with tests: `./mvnw clean verify`. The default test run is offline: parser
 mcp. Live provider tests hit the real sites, they are tagged `live` and run with `./mvnw test -pl skrapers -Plive`.
 In CI the live tests never fail a pull request: they post a per-provider status table as a PR comment and run nightly
 on master. Provider and parser conventions are described in [CLAUDE.md](CLAUDE.md).
+
+Releases are cut from master with `.github/scripts/release.sh <version> <next-snapshot> [notes-file]`, e.g.
+`.github/scripts/release.sh 0.16.0 0.17.0-SNAPSHOT notes.md`. It sets the version, deploys `skrapers` to Maven Central
+(needs the GPG key and the `central` credentials in `~/.m2/settings.xml`), tags, creates the GitHub release with
+`skraper-cli.jar` and `skraper-mcp.jar` attached, and bumps master to the next snapshot. Every step is skipped when it
+is already done, so a failed release is finished by running the same command again.
 
 # Telegram bot
 
