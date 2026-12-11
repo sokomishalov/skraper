@@ -30,9 +30,14 @@ internal fun File.looksLikeHtml(): Boolean {
         if (n <= 0) return false
         String(buf, 0, n, Charsets.UTF_8)
     }
-    val text = head.trimStart('﻿', ' ', '\t', '\r', '\n').lowercase()
+    var text = head.trimStart('\uFEFF', ' ', '\t', '\r', '\n').lowercase()
+    while (text.startsWith("<!--")) {
+        val end = text.indexOf("-->")
+        if (end < 0) return false
+        text = text.substring(end + 3).trimStart()
+    }
     return text.startsWith("<!doctype html") ||
             text.startsWith("<html") ||
-            text.startsWith("<head") ||
+            text.startsWith("<head>") || text.startsWith("<head ") ||
             (text.startsWith("<?xml") && text.contains("<html"))
 }
