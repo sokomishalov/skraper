@@ -27,7 +27,7 @@ import java.time.Instant
  * @property url canonical post url
  * @property author post author
  */
-data class Post(
+data class Post @JvmOverloads constructor(
     val id: String,
     val text: String? = "",
     val publishedAt: Instant? = null,

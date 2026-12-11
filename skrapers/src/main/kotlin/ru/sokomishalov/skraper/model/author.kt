@@ -22,7 +22,7 @@ package ru.sokomishalov.skraper.model
  * @property url author profile url
  * @property avatar avatar image
  */
-data class Author(
+data class Author @JvmOverloads constructor(
     val nick: String? = null,
     val name: String? = nick,
     val url: String? = null,
