@@ -15,7 +15,6 @@
  */
 package ru.sokomishalov.skraper.provider.ifunny
 
-import com.fasterxml.jackson.databind.JsonNode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.jsoup.nodes.Document
@@ -27,10 +26,7 @@ import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
 import ru.sokomishalov.skraper.internal.net.host
-import ru.sokomishalov.skraper.internal.number.div
-import ru.sokomishalov.skraper.internal.serialization.*
 import ru.sokomishalov.skraper.model.*
-import java.time.Instant
 
 /**
  * @author sokomishalov
@@ -48,35 +44,11 @@ open class IFunnySkraper @JvmOverloads constructor(
         while (true) {
             val page = getPage(path = nextPath)
 
-            val rawPosts = page?.extractPageJson()?.getByPath("feed.items")?.toList()
+            val posts = IFunnyParser.parsePosts(page)
 
-            if (rawPosts.isNullOrEmpty()) break
+            if (posts.isEmpty()) break
 
-            emitBatch(rawPosts) {
-                val url = getString("url").orEmpty()
-                val aspectRatio = getDouble("size.w") / getDouble("size.h")
-                Post(
-                    id = getString("id").orEmpty(),
-                    text = getString("title"),
-                    publishedAt = getLong("published")?.let { Instant.ofEpochSecond(it) },
-                    statistics = PostStatistics(
-                        likes = getInt("smiles"),
-                        comments = getInt("comments"),
-                    ),
-                    media = listOf(
-                        when (getString("type")) {
-                            "picture" -> Image(
-                                url = url,
-                                aspectRatio = aspectRatio
-                            )
-                            else -> Video(
-                                url = url,
-                                aspectRatio = aspectRatio
-                            )
-                        }
-                    )
-                )
-            }
+            emitBatch(posts) { this }
 
             val nextPageNumber = nextPath.substringAfterLast("/page").toIntOrNull()?.plus(1) ?: break
             nextPath = nextPath.substringBeforeLast("/page") + "/page${nextPageNumber}"
@@ -92,36 +64,8 @@ open class IFunnySkraper @JvmOverloads constructor(
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
-        val page = getPage(path = path)
-
-        val json = page.extractPageJson()?.getByPath("user.data")
-
-        return json?.run {
-            PageInfo(
-                nick = getString("nick"),
-                description = getString("about"),
-                statistics = PageStatistics(
-                    followers = getInt("subscribers"),
-                    following = getInt("subscriptions"),
-                ),
-                avatar = getFirstByPath("avatar.l", "avatar.m", "avatar.s", "avatar.url")?.asText()?.toImage(),
-                cover = getString("coverUrl")?.
-                toImage()
-            )
-        }
+        return IFunnyParser.parsePageInfo(getPage(path = path))
     }
-
-    private fun Document?.extractPageJson(): JsonNode? {
-        val textJson = this
-            ?.getElementsByTag("script")
-            ?.find { "__INITIAL_STATE__" in it.html() }
-            ?.html()
-            ?.removePrefix("window.__INITIAL_STATE__=")
-            ?.removeSuffix(";")
-
-        return textJson?.run { readJsonNodes() }
-    }
-
 
     private suspend fun getPage(path: String): Document? {
         return client.fetchDocument(HttpRequest(url = BASE_URL.buildFullURL(path = path)))

@@ -1,0 +1,58 @@
+{
+ "photos": {
+  "page": 1,
+  "pages": 1,
+  "perpage": 2,
+  "total": 2,
+  "photo": [
+   {
+    "id": "55203439643",
+    "owner": "24662369@N07",
+    "secret": "abc",
+    "server": "65535",
+    "farm": 66,
+    "title": "Synthetic Photo",
+    "ispublic": 1,
+    "description": {
+     "_content": "A description"
+    },
+    "dateupload": "1797000000",
+    "views": "1234",
+    "count_faves": "56",
+    "count_comments": "7",
+    "url_l": "https://live.staticflickr.com/65535/55203439643_abc_b.jpg",
+    "height_l": 683,
+    "width_l": 1024,
+    "url_m": "https://live.staticflickr.com/65535/55203439643_abc.jpg",
+    "height_m": 333,
+    "width_m": 500,
+    "url_s": "https://live.staticflickr.com/65535/55203439643_abc_m.jpg",
+    "height_s": 160,
+    "width_s": 240
+   },
+   {
+    "id": "55203439644",
+    "owner": "24662369@N07",
+    "secret": "def",
+    "server": "65535",
+    "farm": 66,
+    "title": "No large size",
+    "ispublic": 1,
+    "description": {
+     "_content": ""
+    },
+    "dateupload": "1797000100",
+    "views": "10",
+    "count_faves": "0",
+    "count_comments": "0",
+    "url_m": "https://live.staticflickr.com/65535/55203439644_def.jpg",
+    "height_m": 375,
+    "width_m": 500,
+    "url_s": "https://live.staticflickr.com/65535/55203439644_def_m.jpg",
+    "height_s": 180,
+    "width_s": 240
+   }
+  ]
+ },
+ "stat": "ok"
+}

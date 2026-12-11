@@ -27,9 +27,7 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.jsoup.*
 import ru.sokomishalov.skraper.internal.net.host
-import ru.sokomishalov.skraper.internal.number.div
 import ru.sokomishalov.skraper.model.*
 
 open class TumblrSkraper @JvmOverloads constructor(
@@ -37,53 +35,11 @@ open class TumblrSkraper @JvmOverloads constructor(
 ) : Skraper {
 
     override fun getPosts(path: String): Flow<Post> = flow {
-        val page = getNonUserPage(path = path)
-
-        val rawPosts = page?.getElementsByTag("article").orEmpty()
-
-        emitBatch(rawPosts) {
-            Post(
-                id = getFirstElementByAttribute("data-login-wall-id")
-                    ?.attr("data-login-wall-id")
-                    .orEmpty(),
-                text = getFirstElementByAttributeValue("data-login-wall-type", "tags")
-                    ?.parent()
-                    ?.wholeText()
-                    .orEmpty(),
-                media = getElementsByTag("figure").mapNotNull { f ->
-                    val video = f.getFirstElementByTag("video")
-                    val img = f.getFirstElementByTag("img")
-
-                    when {
-                        video != null -> video.getFirstElementByTag("source")?.attr("src")?.toVideo()
-                        img != null -> img.attr("srcset").split(", ").lastOrNull()?.substringBefore(" ")?.toImage()
-                        else -> null
-                    }
-                }
-            )
-        }
+        emitBatch(TumblrParser.parsePosts(getNonUserPage(path = path))) { this }
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
-        val page = getNonUserPage(path = path)
-        val metaProperties = page.getMetaPropertyMap()
-
-        return PageInfo(
-            nick = metaProperties["profile:username"].orEmpty(),
-            name = metaProperties["og:title"].orEmpty(),
-            description = metaProperties["og:description"].orEmpty(),
-            avatar = run {
-                Image(
-                    url = metaProperties["og:image"].orEmpty(),
-                    aspectRatio = metaProperties["og:image:width"]?.toDoubleOrNull() / metaProperties["og:image:height"]?.toDoubleOrNull()
-                )
-            },
-            cover = page
-                ?.getFirstElementByAttributeValue("data-login-wall-type", "blogView")
-                ?.getFirstElementByTag("img")
-                ?.attr("src")
-                ?.toImage()
-        )
+        return TumblrParser.parsePageInfo(getNonUserPage(path = path))
     }
 
     override fun supports(url: String): Boolean {

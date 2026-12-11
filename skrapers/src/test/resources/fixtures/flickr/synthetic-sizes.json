@@ -1,0 +1,20 @@
+{
+ "sizes": {
+  "canblog": 0,
+  "size": [
+   {
+    "label": "Small",
+    "width": "240",
+    "height": "160",
+    "source": "https://live.staticflickr.com/65535/55203439643_abc_m.jpg"
+   },
+   {
+    "label": "Original",
+    "width": "6000",
+    "height": "4000",
+    "source": "https://live.staticflickr.com/65535/55203439643_orig_o.jpg"
+   }
+  ]
+ },
+ "stat": "ok"
+}

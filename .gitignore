@@ -53,3 +53,4 @@ telegram-bot/src/main/resources/application-secret.yml
 pom.xml.versionsBackup
 ### Local planning docs (not committed) ###
 docs/
+!skrapers/src/test/resources/fixtures/**/*.json
