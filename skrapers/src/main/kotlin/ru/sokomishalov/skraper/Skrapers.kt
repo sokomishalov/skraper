@@ -34,6 +34,7 @@ import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
 import ru.sokomishalov.skraper.internal.ffmpeg.FfmpegRunner
 import ru.sokomishalov.skraper.internal.ffmpeg.buildFfmpegCommand
 import ru.sokomishalov.skraper.internal.net.path
+import ru.sokomishalov.skraper.internal.nio.looksLikeHtml
 import ru.sokomishalov.skraper.model.*
 import ru.sokomishalov.skraper.provider.bluesky.BlueskySkraper
 import ru.sokomishalov.skraper.provider.coub.CoubSkraper
@@ -65,6 +66,7 @@ import ru.sokomishalov.skraper.provider.vk.VkSkraper
 import ru.sokomishalov.skraper.provider.weibo.WeiboSkraper
 import ru.sokomishalov.skraper.provider.youtube.YoutubeSkraper
 import java.io.File
+import java.io.IOException
 import java.util.*
 
 object Skrapers {
@@ -260,6 +262,10 @@ object Skrapers {
             else -> {
                 val requestHeaders = DEFAULT_HEADERS.filterKeys { default -> headers.keys.none { it.equals(default, ignoreCase = true) } } + headers
                 client.download(HttpRequest(url = resolved.url, headers = requestHeaders), destFile = destFile)
+                if (resolved !is UnknownMedia && destFile.exists() && destFile.looksLikeHtml()) {
+                    destFile.delete()
+                    throw IOException("${resolved.url} returned an HTML page, not media")
+                }
                 destFile
             }
         }
