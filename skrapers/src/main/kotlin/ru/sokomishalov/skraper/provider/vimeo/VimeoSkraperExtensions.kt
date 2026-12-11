@@ -32,7 +32,10 @@ fun VimeoSkraper.getChannelPosts(channel: String): Flow<Post> {
     return getPosts(path = "/channels/${channel}")
 }
 
-@Deprecated("Vimeo categories are no longer available anonymously; always empty. Use getChannelPosts.")
+/**
+ * Always returns an empty flow: the anonymous Vimeo category API is gone. Use [getChannelPosts] instead.
+ */
+@Deprecated("Vimeo categories are no longer available anonymously; always empty.", ReplaceWith("getChannelPosts(category)"))
 fun VimeoSkraper.getCategoryPosts(category: String, subCategory: String? = null): Flow<Post> {
     return getPosts(path = "/categories/$category/videos${subCategory?.let { "?subcategory=$it" }.orEmpty()}")
 }

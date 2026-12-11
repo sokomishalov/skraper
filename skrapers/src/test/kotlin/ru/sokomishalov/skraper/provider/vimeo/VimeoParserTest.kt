@@ -66,11 +66,11 @@ class VimeoParserTest {
 
     @Test
     fun `resolveVideo picks the highest progressive file`() {
-        val config = fixture("vimeo/config-progressive.json").readJsonNodes()!!
+        val config = fixture("vimeo/config-progressive-synthetic.json").readJsonNodes()!!
         val video = VimeoParser.resolveVideo(Video("https://vimeo.com/76979871"), config)
 
         assertEquals("https://vod-progressive.akamaized.net/example/720.mp4", video.url)
-        assertEquals(Duration.ofSeconds(62), video.duration)
+        assertEquals(Duration.ofSeconds(40), video.duration)
         assertEquals(1280.0 / 720, video.aspectRatio!!, 0.001)
         assertTrue(video.thumbnail?.url.orEmpty().startsWith("https://i.vimeocdn.com/video/"))
     }
@@ -80,7 +80,14 @@ class VimeoParserTest {
         val config = fixture("vimeo/config-hls.json").readJsonNodes()!!
         val video = VimeoParser.resolveVideo(Video("https://vimeo.com/76979871"), config)
 
-        assertTrue(video.url.startsWith("https://vod-adaptive-ak.vimeocdn.com/"), video.url)
+        assertTrue(video.url.startsWith("https://skyfire.vimeocdn.com/"), video.url)
+        assertFalse("/playlist/drm/" in video.url)
+    }
+
+    @Test
+    fun `resolveVideo returns media unchanged for DRM-only hls`() {
+        val media = Video("https://vimeo.com/76979871")
+        assertEquals(media, VimeoParser.resolveVideo(media, fixture("vimeo/config-drm.json").readJsonNodes()!!))
     }
 
     @Test

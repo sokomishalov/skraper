@@ -81,6 +81,9 @@ open class VimeoSkraper @JvmOverloads constructor(
 
     companion object {
         const val BASE_URL: String = "https://vimeo.com"
+
+        @Deprecated("The anonymous api.vimeo.com flow is no longer used")
+        const val API_BASE_URL: String = "https://api.vimeo.com/"
         const val PLAYER_BASE_URL: String = "https://player.vimeo.com"
 
         private val BROWSER_HEADERS = DEFAULT_HEADERS + mapOf(

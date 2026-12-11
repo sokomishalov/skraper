@@ -50,8 +50,9 @@ internal object VimeoParser {
                 content?.selectFirst("media|credit")?.text()?.ifBlank { null }
             )
         }
+        val aligned = extras.size == feed.items.size
         return feed.items.mapIndexed { index, item ->
-            val (duration, credit) = extras.getOrNull(index) ?: Pair(null, null)
+            val (duration, credit) = if (aligned) extras[index] else Pair(null, null)
             val id = item.link?.substringBefore('?')?.trimEnd('/')?.substringAfterLast('/')
                 ?: item.id.substringAfterLast("clip")
             val author = when {
@@ -99,9 +100,12 @@ internal object VimeoParser {
         val best = progressive.maxByOrNull { it.getInt("height") ?: 0 }?.getString("url")
         val hls = files.path("hls").path("cdns").let { cdns ->
             val default = files.path("hls").getString("default_cdn")
-            (cdns.get(default) ?: cdns.elements().asSequence().firstOrNull())?.getString("url")
+            // DRM-protected playlists (cbcs, skd:// keys) cannot be downloaded: skip them.
+            listOfNotNull(cdns.get(default)).plus(cdns.elements().asSequence())
+                .mapNotNull { it.getString("url") }
+                .firstOrNull { it.isNotBlank() && "/playlist/drm/" !in it && "skd://" !in it }
         }
-        val url = best ?: hls?.takeIf { it.isNotBlank() } ?: return media
+        val url = best ?: hls ?: return media
 
         val video = config.path("video")
         val width = video.getInt("width")
