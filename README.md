@@ -42,6 +42,7 @@ Current list of implemented sources:
 - [Hacker News](https://news.ycombinator.com)
 - [Habr](https://habr.com) (hub and user article lists)
 - [Substack](https://substack.com) (`*.substack.com`; custom-domain publications via `SubstackSkraper` directly)
+- [Dzen](https://dzen.ru) (channels; video is not resolved)
 - RSS / Atom feeds (any site)
 
 # A note on proxies
@@ -173,6 +174,7 @@ As mentioned before, the provider implementation list is:
 - [HackerNewsSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/hackernews/HackerNewsSkraper.kt)
 - [SubstackSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/substack/SubstackSkraper.kt)
 - [HabrSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/habr/HabrSkraper.kt)
+- [DzenSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/dzen/DzenSkraper.kt)
 - [RssSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rss/RssSkraper.kt)
 
 After that usage as simple as is:

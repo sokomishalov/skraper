@@ -37,6 +37,7 @@ import ru.sokomishalov.skraper.internal.net.path
 import ru.sokomishalov.skraper.model.*
 import ru.sokomishalov.skraper.provider.bluesky.BlueskySkraper
 import ru.sokomishalov.skraper.provider.coub.CoubSkraper
+import ru.sokomishalov.skraper.provider.dzen.DzenSkraper
 import ru.sokomishalov.skraper.provider.facebook.FacebookSkraper
 import ru.sokomishalov.skraper.provider.flickr.FlickrSkraper
 import ru.sokomishalov.skraper.provider.habr.HabrSkraper
@@ -304,6 +305,7 @@ object Skrapers {
             HackerNewsSkraper(client),
             SubstackSkraper(client),
             HabrSkraper(client),
+            DzenSkraper(client),
             RssSkraper(client),
         )
 
