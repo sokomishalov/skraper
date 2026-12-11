@@ -44,6 +44,7 @@ import ru.sokomishalov.skraper.provider.habr.HabrSkraper
 import ru.sokomishalov.skraper.provider.hackernews.HackerNewsSkraper
 import ru.sokomishalov.skraper.provider.ifunny.IFunnySkraper
 import ru.sokomishalov.skraper.provider.instagram.InstagramSkraper
+import ru.sokomishalov.skraper.provider.linkedin.LinkedinSkraper
 import ru.sokomishalov.skraper.provider.mastodon.MastodonSkraper
 import ru.sokomishalov.skraper.provider.ninegag.NinegagSkraper
 import ru.sokomishalov.skraper.provider.odnoklassniki.OdnoklassnikiSkraper
@@ -309,6 +310,7 @@ object Skrapers {
             HabrSkraper(client),
             DzenSkraper(client),
             RutubeSkraper(client),
+            LinkedinSkraper(client),
             MastodonSkraper(client),
             RssSkraper(client),
         )

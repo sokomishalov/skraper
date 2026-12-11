@@ -44,6 +44,7 @@ Current list of implemented sources:
 - [Substack](https://substack.com) (`*.substack.com`; custom-domain publications via `SubstackSkraper` directly)
 - [Rutube](https://rutube.ru) (channels; video resolves to an HLS m3u8 playlist)
 - [Dzen](https://dzen.ru) (channels; video is not resolved)
+- [LinkedIn](https://www.linkedin.com) (public company and profile pages, no pagination; auth wall yields no data)
 - [Mastodon](https://joinmastodon.org) (any instance)
 - RSS / Atom feeds (any site)
 
@@ -177,6 +178,7 @@ As mentioned before, the provider implementation list is:
 - [SubstackSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/substack/SubstackSkraper.kt)
 - [RutubeSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rutube/RutubeSkraper.kt)
 - [MastodonSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/mastodon/MastodonSkraper.kt)
+- [LinkedinSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/linkedin/LinkedinSkraper.kt)
 - [HabrSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/habr/HabrSkraper.kt)
 - [DzenSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/dzen/DzenSkraper.kt)
 - [RssSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rss/RssSkraper.kt)
