@@ -48,6 +48,7 @@ class YoutubeParserTest {
         assertEquals(now.minus(Duration.ofDays(12)), first.publishedAt)
         assertEquals("https://www.youtube.com/watch?v=6C-xmYnZ_Rc", first.url)
         assertEquals("MrBeast", first.author?.name)
+        assertEquals("MrBeast", first.author?.nick)
         assertEquals("https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA", first.author?.url)
         val video = first.media.single() as Video
         assertEquals(first.url, video.url)
@@ -72,6 +73,10 @@ class YoutubeParserTest {
         // "17y ago" abbreviated relative time
         assertEquals(now.minus(Duration.ofDays(17 * 365L)), first.publishedAt)
         assertNotNull(posts[1].publishedAt) // "5mo ago"
+        // @handle channels carry the handle as nick; /channel/<id> ones have none
+        assertNull(first.author?.nick)
+        val handleAuthor = posts.mapNotNull { it.author }.single { it.url?.endsWith("/@MUSIK-NEAZIXNH") == true }
+        assertEquals("MUSIK-NEAZIXNH", handleAuthor.nick)
     }
 
     @Test
