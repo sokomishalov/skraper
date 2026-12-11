@@ -13,39 +13,40 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:Suppress("RemoveExplicitTypeArguments", "MoveVariableDeclarationIntoWhen")
-
 package ru.sokomishalov.skraper.provider.vk
 
-import com.fasterxml.jackson.databind.JsonNode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import org.jsoup.nodes.Element
 import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
+import ru.sokomishalov.skraper.client.HttpMethodType.POST
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchDocument
-import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
+import ru.sokomishalov.skraper.internal.cache.ExpiringCache
+import ru.sokomishalov.skraper.internal.cache.withRetryOnStale
 import ru.sokomishalov.skraper.internal.consts.WIN_1251_ENCODING
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByAttributeValue
 import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByClass
 import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByTag
-import ru.sokomishalov.skraper.internal.jsoup.getMetaPropertyMap
 import ru.sokomishalov.skraper.internal.net.host
-import ru.sokomishalov.skraper.internal.number.div
-import ru.sokomishalov.skraper.internal.serialization.*
-import ru.sokomishalov.skraper.internal.string.unescapeHtml
+import ru.sokomishalov.skraper.internal.serialization.getString
+import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
 import ru.sokomishalov.skraper.model.*
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatterBuilder
-import java.util.Locale.US
+import java.net.URLEncoder
+import java.time.Duration
 
 /**
+ * VK community walls, scraped anonymously.
+ *
+ * The community HTML embeds an `apiPrefetchCache` blob with the first `wall.get` page and the `groups.getById` info;
+ * both are parsed by [VkParser]. Further pages are loaded from `api.vk.com/method/wall.get` with an anonymous token
+ * (`login.vk.com/?act=get_anonym_token`, the same one the web client requests for logged-out visitors), cached for
+ * [TOKEN_TTL] and re-issued once if a call fails.
+ *
+ * Personal walls are not available without authorization: their pages prefetch only profile data, so [getPosts]
+ * emits nothing for them while [getPageInfo] still works.
+ *
  * @author sokomishalov
  */
 open class VkSkraper @JvmOverloads constructor(
@@ -53,81 +54,21 @@ open class VkSkraper @JvmOverloads constructor(
 ) : Skraper {
 
     override fun getPosts(path: String): Flow<Post> = flow {
-        val page = getUserPage(path = path)
+        val first = fetchPageHtml(path)?.let { VkParser.parseWallPage(it) } ?: return@flow
+        emitBatch(first.posts) { this }
 
-        val rawPosts = page
-            ?.getElementsByClass("post")
-            ?.toList()
-            .orEmpty()
-
-        emitBatch(rawPosts) {
-            Post(
-                id = extractPostId(),
-                text = extractPostText(),
-                publishedAt = extractPostPublishedDate(),
-                statistics = PostStatistics(
-                    likes = extractPostLikesCount(),
-                    reposts = extractPostsRepostsCount(),
-                    views = extractPostsViewsCount(),
-                ),
-                media = extractPostMediaItems()
-            )
+        val ownerId = first.ownerId ?: return@flow
+        var cursor = first.nextFrom
+        while (cursor != null) {
+            val page = fetchWallPage(ownerId = ownerId, startFrom = cursor)
+            if (page.posts.isEmpty()) break
+            emitBatch(page.posts) { this }
+            cursor = page.nextFrom
         }
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
-        val page = getUserPage(path = path)
-        val metadata = page.getMetaPropertyMap()
-
-        return when {
-            "og:url" in metadata -> {
-                PageInfo(
-                    nick = metadata["og:url"]?.removeSuffix("/")?.substringAfterLast("/"),
-                    name = metadata["og:title"],
-                    description = metadata["og:description"],
-                    avatar = metadata["og:image"]?.let {
-                        Image(
-                            url = metadata["og:image"].orEmpty(),
-                            aspectRatio = metadata["og:image:width"]?.toIntOrNull() / metadata["og:image:height"]?.toIntOrNull()
-                        )
-                    }
-                )
-            }
-            else -> {
-                val prefetchInfo = page.extractPrefetchMethodToDataInfo()
-                prefetchInfo?.get("users.get")?.firstOrNull()?.run {
-                    PageInfo(
-                        nick = getString("domain") ?: getString("id")?.let { "id$it" },
-                        name = "${getString("first_name").orEmpty()} ${getString("last_name").orEmpty()}",
-                        description = getString("status")?.unescapeHtml(),
-                        statistics = PageStatistics(
-                            followers = getInt("counters.followers"),
-                            following = getInt("counters.subscriptions"),
-                        ),
-                        avatar = getFirstByPath("photo_max", "photo_400", "photo_200")?.asText()?.toImage(),
-                        cover = getByPath("cover.images")?.maxByOrNull { it.getInt("1920") ?: 0 }?.let {
-                            Image(
-                                url = it.getString("url").orEmpty(),
-                                aspectRatio = it.getDouble("width") / (it.getDouble("height")),
-                            )
-                        }
-                    )
-                }
-            }
-        }
-    }
-
-    private fun Element?.extractPrefetchMethodToDataInfo(): Map<String, JsonNode?>? {
-        return this
-            ?.getElementsByTag("script")
-            ?.toList()
-            ?.flatMap { it.toString().lines() }
-            ?.find { "apiPrefetchCache" in it }
-            ?.substringAfter(", ")
-            ?.let { runCatching { it.readJsonNodes() }.getOrNull() }
-            ?.get("apiPrefetchCache")
-            ?.groupBy({ it.get("method").asText() }, { it.get("response") })
-            ?.mapValues { it.value.firstOrNull { !it.isEmpty } }
+        return fetchPageHtml(path)?.let { VkParser.parsePageInfo(it) }
     }
 
     override fun supports(url: String): Boolean {
@@ -137,12 +78,7 @@ open class VkSkraper @JvmOverloads constructor(
     override suspend fun resolve(media: Media): Media {
         return when (media) {
             is Video -> {
-                val page = client.fetchDocument(
-                    HttpRequest(
-                        url = media.url,
-                        headers = emptyMap()
-                    )
-                )
+                val page = client.fetchDocument(HttpRequest(url = media.url, headers = PAGE_HEADERS))
                 val video = page?.getFirstElementByTag("video")
                 media.copy(
                     url = video
@@ -157,139 +93,64 @@ open class VkSkraper @JvmOverloads constructor(
                 )
             }
             is Image -> {
-                val page = client.fetchDocument(
-                    HttpRequest(
-                        url = media.url,
-                        headers = emptyMap()
-                    )
-                )
+                val page = client.fetchDocument(HttpRequest(url = media.url, headers = PAGE_HEADERS))
                 val url = page
                     ?.getFirstElementByClass("PhotoviewPage__photo")
                     ?.getFirstElementByTag("img")
                     ?.attr("src")
 
-                media.copy(
-                    url = url ?: media.url
-                )
+                media.copy(url = url ?: media.url)
             }
-            else -> {
-                media
-            }
+            else -> media
         }
-
     }
 
-    private suspend fun getUserPage(path: String) =
-        client.fetchDocument(
+    private suspend fun fetchPageHtml(path: String): String? {
+        val bytes = client.request(HttpRequest(url = BASE_URL.buildFullURL(path = path), headers = PAGE_HEADERS)).body
+        return bytes?.toString(WIN_1251_ENCODING)
+    }
+
+    private suspend fun fetchWallPage(ownerId: String, startFrom: String): VkWallPage {
+        return TOKENS.withRetryOnStale(TOKEN_KEY, loader = { fetchAnonymousToken() }) { token ->
+            val url = "$API_URL/method/wall.get?v=$API_VERSION&owner_id=$ownerId&count=$API_PAGE_SIZE&start_from=$startFrom" +
+                    "&access_token=${URLEncoder.encode(token, "UTF-8")}"
+            val response = client.request(HttpRequest(url = url, headers = API_HEADERS)).body.readJsonNodes()?.get("response")
+                ?: error("VK wall.get failed for $ownerId from $startFrom")
+            VkParser.parseWallResponse(response, ownerId)
+        }
+    }
+
+    private suspend fun fetchAnonymousToken(): String {
+        val body = "client_id=$WEB_APP_ID&token_type=messages&client_secret=$WEB_APP_SECRET&version=1&app_id=$WEB_APP_ID"
+        val response = client.request(
             HttpRequest(
-                url = BASE_URL.buildFullURL(path = path),
-                headers = DEFAULT_HEADERS,
-            ),
-            charset = WIN_1251_ENCODING,
+                url = "$LOGIN_URL/?act=get_anonym_token",
+                method = POST,
+                headers = API_HEADERS + ("Content-Type" to "application/x-www-form-urlencoded"),
+                body = body.toByteArray(),
+            )
         )
-
-    private fun Element.extractPostId(): String {
-        return getFirstElementByClass("PostHeaderSubtitle__link")?.attr("href")?.removePrefix("/").orEmpty()
-    }
-
-    private fun Element.extractPostText(): String? {
-        return getFirstElementByClass("wall_post_text")?.wholeText()
-    }
-
-    private fun Element.extractPostPublishedDate(): Instant? {
-        return getFirstElementByTag("time")
-            ?.ownText()
-            ?.run {
-                val localDate = runCatching {
-                    when {
-                        startsWith("today at ") -> {
-                            removePrefix("today at ")
-                                .let {
-                                    LocalTime.parse(it.uppercase(), VK_SHORT_TIME_AGO_DATE_FORMATTER)
-                                }
-                                .let {
-                                    LocalDate
-                                        .now()
-                                        .atTime(it)
-                                        .atZone(ZoneId.systemDefault())
-                                }
-                        }
-                        startsWith("yesterday at ") -> {
-                            removePrefix("yesterday at ")
-                                .let {
-                                    LocalTime.parse(it.uppercase(), VK_SHORT_TIME_AGO_DATE_FORMATTER)
-                                }
-                                .let {
-                                    LocalDate
-                                        .now()
-                                        .minusDays(1)
-                                        .atTime(it)
-                                        .atZone(ZoneId.systemDefault())
-                                }
-                        }
-                        else -> {
-                            LocalDate
-                                .parse(this, VK_LONG_TIME_AGO_DATE_FORMATTER)
-                                .atTime(LocalTime.NOON)
-                                .atZone(ZoneId.systemDefault())
-                        }
-                    }
-                }.getOrNull()
-
-                return localDate?.toInstant()
-            }
-    }
-
-    private fun Element.extractPostLikesCount(): Int? {
-        return getFirstElementByAttributeValue("data-section-ref", "reactions-button-screen-reader-counter")
-            ?.ownText()
-            ?.substringBefore(" ")
-            ?.trim()
-            ?.toIntOrNull()
-    }
-
-    private fun Element.extractPostsRepostsCount(): Int? {
-        return getFirstElementByClass("share")
-            ?.attr("aria-label")
-            ?.substringBefore(" ")
-            ?.trim()
-            ?.toIntOrNull()
-    }
-
-    private fun Element.extractPostsViewsCount(): Int? {
-        return getFirstElementByClass("like_views")
-            ?.attr("title")
-            ?.substringBefore(" ")
-            ?.toIntOrNull()
-    }
-
-    private fun Element.extractPostMediaItems(): List<Media> {
-        return getFirstElementByClass("wall_text")
-            ?.getElementsByTag("a")
-            ?.mapNotNull {
-                val href = it.attr("href")
-                val hrefLink = "$BASE_URL$href"
-
-                when {
-                    href.startsWith("/video") -> hrefLink.toVideo()
-                    href.startsWith("/photo") -> hrefLink.toImage()
-                    else -> null
-                }
-            }
-            .orEmpty()
+        return response.body.readJsonNodes()?.getString("data.access_token") ?: error("VK anonymous token request failed")
     }
 
     companion object {
         const val BASE_URL = "https://vk.com"
 
-        private val VK_SHORT_TIME_AGO_DATE_FORMATTER = DateTimeFormatterBuilder()
-            .appendPattern("h:mm a")
-            .parseLenient()
-            .toFormatter(US)
+        private const val API_URL = "https://api.vk.com"
+        private const val LOGIN_URL = "https://login.vk.com"
+        private const val API_VERSION = "5.199"
+        private const val API_PAGE_SIZE = 100
 
-        private val VK_LONG_TIME_AGO_DATE_FORMATTER = DateTimeFormatterBuilder()
-            .appendPattern("d MMM yyyy")
-            .parseLenient()
-            .toFormatter(US)
+        // public identifiers of VK's own web client, used by the site itself for anonymous visitors
+        private const val WEB_APP_ID = "6287487"
+        private const val WEB_APP_SECRET = "QbYic1K3lEV5kTGiqlq2"
+
+        private const val USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        private val PAGE_HEADERS = mapOf("User-Agent" to USER_AGENT, "Accept" to "text/html", "Accept-Language" to "en-US")
+        private val API_HEADERS = mapOf("User-Agent" to USER_AGENT, "Origin" to BASE_URL)
+
+        private const val TOKEN_KEY = "anonymous"
+        private val TOKEN_TTL = Duration.ofHours(6)
+        private val TOKENS = ExpiringCache<String, String>(ttl = TOKEN_TTL)
     }
 }
