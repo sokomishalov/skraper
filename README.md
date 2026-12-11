@@ -38,6 +38,7 @@ Current list of implemented sources:
 - [VK](https://vk.com)
 - [Odnoklassniki](https://ok.ru)
 - [Pikabu](https://pikabu.ru)
+- [Bluesky](https://bsky.app)
 - RSS / Atom feeds (any site)
 
 # A note on proxies
@@ -165,6 +166,7 @@ As mentioned before, the provider implementation list is:
 - [VkSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/vk/VkSkraper.kt)
 - [OdnoklassnikiSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/odnoklassniki/OdnoklassnikiSkraper.kt)
 - [PikabuSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/pikabu/PikabuSkraper.kt)
+- [BlueskySkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/bluesky/BlueskySkraper.kt)
 - [RssSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rss/RssSkraper.kt)
 
 After that usage as simple as is:

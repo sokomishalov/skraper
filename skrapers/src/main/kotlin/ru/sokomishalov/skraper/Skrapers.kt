@@ -35,6 +35,7 @@ import ru.sokomishalov.skraper.internal.ffmpeg.FfmpegRunner
 import ru.sokomishalov.skraper.internal.ffmpeg.buildFfmpegCommand
 import ru.sokomishalov.skraper.internal.net.path
 import ru.sokomishalov.skraper.model.*
+import ru.sokomishalov.skraper.provider.bluesky.BlueskySkraper
 import ru.sokomishalov.skraper.provider.coub.CoubSkraper
 import ru.sokomishalov.skraper.provider.facebook.FacebookSkraper
 import ru.sokomishalov.skraper.provider.flickr.FlickrSkraper
@@ -296,6 +297,7 @@ object Skrapers {
             OdnoklassnikiSkraper(client),
             CoubSkraper(client),
             // new host-specific providers go here; MastodonSkraper and RssSkraper (domain-less, shape-based supports()) must stay the LAST two
+            BlueskySkraper(client),
             RssSkraper(client),
         )
 

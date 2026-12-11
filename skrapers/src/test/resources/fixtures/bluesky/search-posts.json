@@ -1,0 +1,694 @@
+{
+ "posts": [
+  {
+   "uri": "at://did:plc:gpikd2oq5dz7pwhaq7fqkiaw/app.bsky.feed.post/3n4fphbq7222e",
+   "cid": "bafyreiezvgxnknf7cvid6tvqfs5ir5vvpifvaulrtpcb32jsj2h3kxek4q",
+   "author": {
+    "did": "did:plc:gpikd2oq5dz7pwhaq7fqkiaw",
+    "handle": "bashorov.com",
+    "displayName": "zalim (kotlin wasm compiler webassembly VM)",
+    "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:gpikd2oq5dz7pwhaq7fqkiaw/bafkreiawstwasfmj6n4teiseji7rlxj7sl54tug2q37dh677jfh5wmpiii",
+    "associated": {
+     "activitySubscription": {
+      "allowSubscriptions": "followers"
+     }
+    },
+    "labels": [],
+    "createdAt": "2023-12-03T15:41:28.899Z"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "createdAt": "2026-12-11T15:29:09.761Z",
+    "embed": {
+     "$type": "app.bsky.embed.record",
+     "record": {
+      "cid": "bafyreiegxp7lseweux45qshitbqe72chta5orivo4wlrzwticvag5m4wom",
+      "uri": "at://did:plc:nt76mzrcwuwrtb26lopr2qeg/app.bsky.feed.post/3n3oro5zgzs2g"
+     }
+    },
+    "facets": [
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "Kotlin"
+       }
+      ],
+      "index": {
+       "byteEnd": 252,
+       "byteStart": 245
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "Wasm"
+       }
+      ],
+      "index": {
+       "byteEnd": 258,
+       "byteStart": 253
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "WebAssembly"
+       }
+      ],
+      "index": {
+       "byteEnd": 271,
+       "byteStart": 259
+      }
+     }
+    ],
+    "langs": [
+     "en"
+    ],
+    "text": "Kotlin/Wasm is Stable! 🎉\n\nProud of what the Team and the Community have achieved together. 💪\nThanks to everyone for using it, reporting issues, and supporting us along the way! 💜\n\nLooking forward to seeing what you build with it! 🚀\n\n#Kotlin #Wasm #WebAssembly"
+   },
+   "embed": {
+    "record": {
+     "uri": "at://did:plc:nt76mzrcwuwrtb26lopr2qeg/app.bsky.feed.post/3n3oro5zgzs2g",
+     "cid": "bafyreiegxp7lseweux45qshitbqe72chta5orivo4wlrzwticvag5m4wom",
+     "author": {
+      "did": "did:plc:nt76mzrcwuwrtb26lopr2qeg",
+      "handle": "kotlinlang.org",
+      "displayName": "Kotlin by JetBrains",
+      "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:nt76mzrcwuwrtb26lopr2qeg/bafkreia7ylqscynj2agzuciqff7f3he7zu3vi2eamz5euiohrrm2lzhwye",
+      "associated": {
+       "activitySubscription": {
+        "allowSubscriptions": "followers"
+       }
+      },
+      "labels": [],
+      "createdAt": "2024-11-19T14:22:32.604Z"
+     },
+     "value": {
+      "$type": "app.bsky.feed.post",
+      "createdAt": "2026-12-02T12:37:34.238Z",
+      "embed": {
+       "$type": "app.bsky.embed.images",
+       "images": [
+        {
+         "alt": "",
+         "aspectRatio": {
+          "height": 1350,
+          "width": 2400
+         },
+         "image": {
+          "$type": "blob",
+          "ref": {
+           "$link": "bafkreih7mzecjjc3hdynru7mypxkaqbvd5siz474ulssmapdqiplgknyhu"
+          },
+          "mimeType": "image/jpeg",
+          "size": 1279728
+         }
+        }
+       ]
+      },
+      "facets": [
+       {
+        "features": [
+         {
+          "$type": "app.bsky.richtext.facet#link",
+          "uri": "https://kotl.in/2-5-0"
+         }
+        ],
+        "index": {
+         "byteEnd": 58,
+         "byteStart": 45
+        }
+       }
+      ],
+      "langs": [
+       "en"
+      ],
+      "text": "📢 Kotlin 2.5.0 is out! Learn more: ➡️ kotl.in/2-5-0"
+     },
+     "labels": [],
+     "likeCount": 22,
+     "replyCount": 0,
+     "repostCount": 8,
+     "quoteCount": 2,
+     "indexedAt": "2026-12-02T12:37:37.943Z",
+     "embeds": [
+      {
+       "images": [
+        {
+         "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:nt76mzrcwuwrtb26lopr2qeg/bafkreih7mzecjjc3hdynru7mypxkaqbvd5siz474ulssmapdqiplgknyhu",
+         "fullsize": "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:nt76mzrcwuwrtb26lopr2qeg/bafkreih7mzecjjc3hdynru7mypxkaqbvd5siz474ulssmapdqiplgknyhu",
+         "alt": "",
+         "aspectRatio": {
+          "height": 1350,
+          "width": 2400
+         }
+        }
+       ],
+       "$type": "app.bsky.embed.images#view"
+      }
+     ],
+     "$type": "app.bsky.embed.record#viewRecord"
+    },
+    "$type": "app.bsky.embed.record#view"
+   },
+   "bookmarkCount": 0,
+   "replyCount": 0,
+   "repostCount": 0,
+   "likeCount": 3,
+   "quoteCount": 0,
+   "indexedAt": "2026-12-11T15:29:10.549Z",
+   "labels": []
+  },
+  {
+   "uri": "at://did:plc:474folyqgk5yoospul4sz6dr/app.bsky.feed.post/3n4fj27q4sk24",
+   "cid": "bafyreib6phxowyghxbtgia7lz43lds52ygbngbg7hop6gc26o5qcikyj7y",
+   "author": {
+    "did": "did:plc:474folyqgk5yoospul4sz6dr",
+    "handle": "juarezjunior.bsky.social",
+    "displayName": "Juarez Junior",
+    "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:474folyqgk5yoospul4sz6dr/bafkreid7753n3nref734zsbayc6hxzwpaxwgiiswlfgbt2lnfalhi75pqy",
+    "associated": {
+     "chat": {
+      "allowIncoming": "none"
+     },
+     "activitySubscription": {
+      "allowSubscriptions": "followers"
+     }
+    },
+    "labels": [],
+    "createdAt": "2023-11-24T21:51:19.291Z"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "createdAt": "2026-12-11T13:34:29.002Z",
+    "embed": {
+     "$type": "app.bsky.embed.external",
+     "external": {
+      "description": "by Juarez Junior",
+      "thumb": {
+       "$type": "blob",
+       "ref": {
+        "$link": "bafkreiaegpd3bvnu7y5qx2ruuxsx6nrzywfyoatdpbxbfsd3sisaedj6tu"
+       },
+       "mimeType": "image/jpeg",
+       "size": 940053
+      },
+      "title": "Build AI Vector Search Apps in Kotlin with Micronaut, Exposed, Oracle JDBC/UCP, and the Oracle AI…",
+      "uri": "https://rb.gy/53e5t9"
+     }
+    },
+    "facets": [
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#link",
+        "uri": "https://rb.gy/53e5t9"
+       }
+      ],
+      "index": {
+       "byteEnd": 124,
+       "byteStart": 112
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "AI"
+       }
+      ],
+      "index": {
+       "byteEnd": 128,
+       "byteStart": 125
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "AIVectorSearch"
+       }
+      ],
+      "index": {
+       "byteEnd": 144,
+       "byteStart": 129
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "JavaOracleDB"
+       }
+      ],
+      "index": {
+       "byteEnd": 158,
+       "byteStart": 145
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "Kotlin"
+       }
+      ],
+      "index": {
+       "byteEnd": 166,
+       "byteStart": 159
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "Micronaut"
+       }
+      ],
+      "index": {
+       "byteEnd": 177,
+       "byteStart": 167
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "JDBC"
+       }
+      ],
+      "index": {
+       "byteEnd": 183,
+       "byteStart": 178
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "UCP"
+       }
+      ],
+      "index": {
+       "byteEnd": 188,
+       "byteStart": 184
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "OracleAIDatabase"
+       }
+      ],
+      "index": {
+       "byteEnd": 206,
+       "byteStart": 189
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "OracleDevs"
+       }
+      ],
+      "index": {
+       "byteEnd": 218,
+       "byteStart": 207
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "Oracle"
+       }
+      ],
+      "index": {
+       "byteEnd": 226,
+       "byteStart": 219
+      }
+     },
+     {
+      "$type": "app.bsky.richtext.facet",
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#mention",
+        "did": "did:plc:mii6ej6ofichwhj4owk3mnlg"
+       }
+      ],
+      "index": {
+       "byteEnd": 251,
+       "byteStart": 227
+      }
+     },
+     {
+      "$type": "app.bsky.richtext.facet",
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#mention",
+        "did": "did:plc:474folyqgk5yoospul4sz6dr"
+       }
+      ],
+      "index": {
+       "byteEnd": 277,
+       "byteStart": 252
+      }
+     }
+    ],
+    "langs": [
+     "en"
+    ],
+    "text": "Build AI Vector Search Apps in Kotlin with Micronaut, Exposed, Oracle JDBC/UCP, and the Oracle AI Database 26ai rb.gy/53e5t9 #AI #AIVectorSearch #JavaOracleDB #Kotlin #Micronaut #JDBC #UCP #OracleAIDatabase #OracleDevs #Oracle @micronautfw.bsky.social @juarezjunior.bsky.social"
+   },
+   "embed": {
+    "external": {
+     "uri": "https://rb.gy/53e5t9",
+     "title": "Build AI Vector Search Apps in Kotlin with Micronaut, Exposed, Oracle JDBC/UCP, and the Oracle AI…",
+     "description": "by Juarez Junior",
+     "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:474folyqgk5yoospul4sz6dr/bafkreiaegpd3bvnu7y5qx2ruuxsx6nrzywfyoatdpbxbfsd3sisaedj6tu"
+    },
+    "$type": "app.bsky.embed.external#view"
+   },
+   "bookmarkCount": 0,
+   "replyCount": 0,
+   "repostCount": 0,
+   "likeCount": 0,
+   "quoteCount": 0,
+   "indexedAt": "2026-12-11T13:34:30.247Z",
+   "labels": []
+  },
+  {
+   "uri": "at://did:plc:7s4o3tuufxok4rzusbmcquc7/app.bsky.feed.post/3n4eseoj7l325",
+   "cid": "bafyreiev725kjykwaic3kkfxudbukdw2w7ab3m3lylebj2rjoexqxkpdwu",
+   "author": {
+    "did": "did:plc:7s4o3tuufxok4rzusbmcquc7",
+    "handle": "opsmatters.com",
+    "displayName": "OpsMatters",
+    "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:7s4o3tuufxok4rzusbmcquc7/bafkreigielb47yxv3xnwnn25azg4hou4w5wvxuwhvb2lpnus5wjtevscui",
+    "associated": {
+     "chat": {
+      "allowIncoming": "none",
+      "allowGroupInvites": "none"
+     },
+     "activitySubscription": {
+      "allowSubscriptions": "followers"
+     }
+    },
+    "labels": [],
+    "createdAt": "2024-11-18T21:45:33.447Z"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "createdAt": "2026-12-11T06:48:43Z",
+    "embed": {
+     "$type": "app.bsky.embed.external",
+     "external": {
+      "description": "Bugfender is a modern remote logger tailor-made for mobile development.",
+      "thumb": {
+       "$type": "blob",
+       "ref": {
+        "$link": "bafkreigz6dkifd3lhfdan2cy6efzg6ygsfmktelefrxjyfnhmopiwdk7wi"
+       },
+       "mimeType": "image/png",
+       "size": 68993
+      },
+      "title": "Bugfender",
+      "uri": "https://opsmtrs.com/3F2zWgi"
+     }
+    },
+    "facets": [
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "Bugfender"
+       }
+      ],
+      "index": {
+       "byteEnd": 32,
+       "byteStart": 22
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "Kotlin"
+       }
+      ],
+      "index": {
+       "byteEnd": 50,
+       "byteStart": 43
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "App"
+       }
+      ],
+      "index": {
+       "byteEnd": 149,
+       "byteStart": 145
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "crashreporting"
+       }
+      ],
+      "index": {
+       "byteEnd": 165,
+       "byteStart": 150
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "logging"
+       }
+      ],
+      "index": {
+       "byteEnd": 174,
+       "byteStart": 166
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#link",
+        "uri": "https://opsmtrs.com/3F2zWgi"
+       }
+      ],
+      "index": {
+       "byteEnd": 202,
+       "byteStart": 175
+      }
+     }
+    ],
+    "text": "The latest update for #Bugfender includes \"#Kotlin Coroutines: A Practical Guide to Asynchronous Programming\" and \"Meet the new Bugfender UI\".\n \n#App #crashreporting #logging https://opsmtrs.com/3F2zWgi"
+   },
+   "embed": {
+    "external": {
+     "uri": "https://opsmtrs.com/3F2zWgi",
+     "title": "Bugfender",
+     "description": "Bugfender is a modern remote logger tailor-made for mobile development.",
+     "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:7s4o3tuufxok4rzusbmcquc7/bafkreigz6dkifd3lhfdan2cy6efzg6ygsfmktelefrxjyfnhmopiwdk7wi"
+    },
+    "$type": "app.bsky.embed.external#view"
+   },
+   "bookmarkCount": 0,
+   "replyCount": 0,
+   "repostCount": 0,
+   "likeCount": 0,
+   "quoteCount": 0,
+   "indexedAt": "2026-12-11T06:48:44.240Z",
+   "labels": []
+  },
+  {
+   "uri": "at://did:plc:c77pw4s2wpxq4byzx6kzrisa/app.bsky.feed.post/3n4eemitwg22w",
+   "cid": "bafyreiekpuk5e67mjenvfzcyw74eetxk6v42t6tjij2jr6afhk4sjemtyq",
+   "author": {
+    "did": "did:plc:c77pw4s2wpxq4byzx6kzrisa",
+    "handle": "solfi8691.bsky.social",
+    "displayName": "",
+    "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:c77pw4s2wpxq4byzx6kzrisa/bafkreia2wll7tgtgej5ykrhjapj3srfqn6voxn5yplliixy4vxvvjg7cj4",
+    "associated": {
+     "activitySubscription": {
+      "allowSubscriptions": "followers"
+     }
+    },
+    "labels": [],
+    "createdAt": "2024-12-14T15:55:25.242Z"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "createdAt": "2026-12-11T02:42:34.076Z",
+    "facets": [
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "kotlin"
+       }
+      ],
+      "index": {
+       "byteEnd": 23,
+       "byteStart": 16
+      }
+     }
+    ],
+    "langs": [
+     "ja"
+    ],
+    "text": "今更ながら #kotlin 勉強中。Coroutineで非同期処理が書きやすい（そしてScopeでゾンビ化しにくい）のは感心しつつ、チームで将来性含めて検討するというより少人数のニーズに応える機能を追加しまくったようなVBみ（.NET以前ね）を感じてる。"
+   },
+   "bookmarkCount": 0,
+   "replyCount": 1,
+   "repostCount": 0,
+   "likeCount": 0,
+   "quoteCount": 0,
+   "indexedAt": "2026-12-11T02:42:34.744Z",
+   "labels": []
+  },
+  {
+   "uri": "at://did:plc:xjtfxopnyb3cdbngayn34prj/app.bsky.feed.post/3n4dkloit7m2x",
+   "cid": "bafyreicxi36h5lhwr66d57skpkkximxjl6ujkvdmr3emsaqrtnmwgwu2o4",
+   "author": {
+    "did": "did:plc:xjtfxopnyb3cdbngayn34prj",
+    "handle": "silentstars.dev",
+    "displayName": "SilentStars · OSS radar",
+    "avatar": "https://cdn.bsky.app/img/avatar/plain/did:plc:xjtfxopnyb3cdbngayn34prj/bafkreiazgjjckhhzjvbxiqry5folq25ntld7cp22j3nxyo462tj3nxigdq",
+    "associated": {
+     "activitySubscription": {
+      "allowSubscriptions": "followers"
+     }
+    },
+    "labels": [],
+    "createdAt": "2024-11-19T17:09:01.805Z"
+   },
+   "record": {
+    "$type": "app.bsky.feed.post",
+    "createdAt": "2026-12-10T18:56:48.994Z",
+    "embed": {
+     "$type": "app.bsky.embed.external",
+     "external": {
+      "description": "Mirror of 2009scape GitLab so I can get some nice little green boxes on my profile. For bug reports and pull requests please use the offical Gitlab repo below.",
+      "thumb": {
+       "$type": "blob",
+       "ref": {
+        "$link": "bafkreigt4oiyc7glmenwxjy7ltd3exqnnw5zp35fhv4m4a6ekyypaqg24u"
+       },
+       "mimeType": "image/png",
+       "size": 59929
+      },
+      "title": "2009scape-mirror · SilentStars",
+      "uri": "https://silentstars.dev/projects/downthecrop--2009scape-mirror/"
+     }
+    },
+    "facets": [
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#link",
+        "uri": "https://github.com/downthecrop/2009scape-mirror"
+       }
+      ],
+      "index": {
+       "byteEnd": 35,
+       "byteStart": 19
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "indiedev"
+       }
+      ],
+      "index": {
+       "byteEnd": 210,
+       "byteStart": 201
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "opensource"
+       }
+      ],
+      "index": {
+       "byteEnd": 222,
+       "byteStart": 211
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "kotlin"
+       }
+      ],
+      "index": {
+       "byteEnd": 230,
+       "byteStart": 223
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "java"
+       }
+      ],
+      "index": {
+       "byteEnd": 236,
+       "byteStart": 231
+      }
+     },
+     {
+      "features": [
+       {
+        "$type": "app.bsky.richtext.facet#tag",
+        "tag": "mirror"
+       }
+      ],
+      "index": {
+       "byteEnd": 255,
+       "byteStart": 248
+      }
+     }
+    ],
+    "text": "🔭 Today's find\n\n2009scape-mirror — Mirror of 2009scape GitLab so I can get some nice little green boxes on my profile. For bug reports and pull requests please use the offical Gitlab repo below.\n\n#indiedev #opensource #kotlin #java #2009scape #mirror\n\n📌 bookmark this one"
+   },
+   "embed": {
+    "external": {
+     "uri": "https://silentstars.dev/projects/downthecrop--2009scape-mirror/",
+     "title": "2009scape-mirror · SilentStars",
+     "description": "Mirror of 2009scape GitLab so I can get some nice little green boxes on my profile. For bug reports and pull requests please use the offical Gitlab repo below.",
+     "thumb": "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:xjtfxopnyb3cdbngayn34prj/bafkreigt4oiyc7glmenwxjy7ltd3exqnnw5zp35fhv4m4a6ekyypaqg24u"
+    },
+    "$type": "app.bsky.embed.external#view"
+   },
+   "bookmarkCount": 0,
+   "replyCount": 0,
+   "repostCount": 1,
+   "likeCount": 3,
+   "quoteCount": 0,
+   "indexedAt": "2026-12-10T18:56:50.344Z",
+   "labels": []
+  }
+ ],
+ "cursor": "eyJzIjpbMTc5NjgxNjQ0NjAwMCwiZGlkOnBsYzppaTc3ZmNtdnZsZWNxNDNxYXRhZ2R1N3EiLCIzbjRhYnIyM3hvMjI2Il19",
+ "hitsTotal": 7767
+}
