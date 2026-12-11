@@ -24,10 +24,13 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.cache.ExpiringCache
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
+import ru.sokomishalov.skraper.internal.string.escapeUrl
+import ru.sokomishalov.skraper.internal.string.unescapeUrl
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
 import ru.sokomishalov.skraper.model.buildFullURL
+import java.io.IOException
 import java.net.URL
 import java.time.Duration
 
@@ -41,6 +44,7 @@ import java.time.Duration
  *
  * The host is verified on first use through `/api/v1/instance` (cached per host for [INSTANCE_TTL]);
  * a host that does not answer like a Mastodon server fails with [IllegalArgumentException].
+ * Only a 404 or a 2xx that is not an instance document means "not Mastodon" ([IllegalArgumentException]); other statuses and IO errors surface as [java.io.IOException] / the IO cause.
  * Only successful checks are cached: a failure is rethrown and the next call probes the host again.
  *
  * @param baseUrl server used by the path-based [getPosts] / [getPageInfo]
@@ -65,7 +69,7 @@ open class MastodonSkraper @JvmOverloads constructor(
         }
         val endpoint = when (target.kind) {
             Kind.USER -> "/api/v1/accounts/$accountId/statuses"
-            Kind.TAG -> "/api/v1/timelines/tag/${target.value}"
+            Kind.TAG -> "/api/v1/timelines/tag/${target.value.unescapeUrl().escapeUrl()}"
         }
         val params = when (target.kind) {
             Kind.USER -> mapOf("exclude_replies" to "true", "exclude_reblogs" to "true")
@@ -107,12 +111,19 @@ open class MastodonSkraper @JvmOverloads constructor(
     private suspend fun verify(origin: String) {
         val host = URL(origin).host
         verifiedHosts.getOrPut(origin) {
-            val response = runCatching { client.request(HttpRequest(url = "$origin/api/v1/instance")) }.getOrNull()
-            val body = response?.takeIf { it.status in 200..299 }?.body?.toString(Charsets.UTF_8)
-            require(body != null && MastodonParser.isInstance(body)) { "$host is not a Mastodon-compatible server" }
+            // IO errors and cancellation propagate as they are; only a 404 or a non-instance 2xx body means "not Mastodon"
+            val response = client.request(HttpRequest(url = "$origin/api/v1/instance"))
+            when (response.status) {
+                404 -> throw IllegalArgumentException(notMastodon(host))
+                !in 200..299 -> throw IOException("Mastodon instance check failed for $host: HTTP ${response.status}")
+            }
+            val body = response.body?.toString(Charsets.UTF_8)
+            require(body != null && MastodonParser.isInstance(body)) { notMastodon(host) }
             true
         }
     }
+
+    private fun notMastodon(host: String) = "$host is not a Mastodon-compatible server"
 
     private fun absolute(path: String): String = if (path.startsWith("http")) path else baseUrl.trimEnd('/') + "/" + path.trimStart('/')
 
@@ -140,6 +151,6 @@ open class MastodonSkraper @JvmOverloads constructor(
         val INSTANCE_TTL: Duration = Duration.ofHours(1)
         const val PAGE_SIZE: Int = 40
         val SUPPORTED_PATH = Regex("^/@[^/]+/?$|^/users/[^/]+|^/tags/[^/]+")
-        val HOSTS_OF_OTHER_PROVIDERS = setOf("tiktok.com", "youtube.com", "medium.com", "threads.com", "threads.net")
+        val HOSTS_OF_OTHER_PROVIDERS = setOf("tiktok.com", "youtube.com", "medium.com", "threads.com", "threads.net", "substack.com")
     }
 }

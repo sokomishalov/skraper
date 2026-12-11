@@ -64,6 +64,7 @@ class MastodonSkraperOfflineTest {
         assertFalse(skraper.supports("https://medium.com/@someone"))
         assertFalse(skraper.supports("https://www.threads.com/@zuck"))
         assertFalse(skraper.supports("https://www.threads.net/@zuck"))
+        assertFalse(skraper.supports("https://someone.substack.com/@x"))
     }
 
     @Test
@@ -79,6 +80,34 @@ class MastodonSkraperOfflineTest {
         }
         assertEquals(2, client.urls.count { it == "https://example.com/api/v1/instance" })
         assertFalse(client.urls.any { it.contains("/accounts/") })
+    }
+
+    @Test
+    fun `instance check distinguishes not mastodon from transient failures`() {
+        fun check(response: HttpResponse): Throwable? {
+            val client = FakeClient { response }
+            return runCatching { runBlocking { MastodonSkraper(client = client).getPostsByUrl("https://x.example/@u").toList() } }.exceptionOrNull()
+        }
+
+        val forbidden = check(HttpResponse(403))
+        assertTrue(forbidden is java.io.IOException, forbidden.toString())
+        assertEquals("Mastodon instance check failed for x.example: HTTP 403", forbidden?.message)
+        assertTrue(check(HttpResponse(429)) is java.io.IOException)
+        assertTrue(check(HttpResponse(503)) is java.io.IOException)
+        assertTrue(check(HttpResponse(404)) is IllegalArgumentException)
+        assertTrue(check(json("<html>hi</html>")) is IllegalArgumentException)
+    }
+
+    @Test
+    fun `tag segment is url encoded`() = runBlocking {
+        val client = FakeClient { url ->
+            when {
+                url.endsWith("/api/v1/instance") -> json(fixture("mastodon/instance.json"))
+                else -> json("[]")
+            }
+        }
+        MastodonSkraper(client = client).getPostsByUrl("https://h.example/tags/a b").toList()
+        assertTrue(client.urls.any { it.contains("/timelines/tag/a+b") || it.contains("/timelines/tag/a%20b") }, client.urls.toString())
     }
 
     @Test
