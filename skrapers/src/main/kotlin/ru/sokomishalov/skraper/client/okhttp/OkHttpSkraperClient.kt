@@ -146,6 +146,8 @@ class OkHttpSkraperClient(
                 if (proxy.type == ProxyType.HTTP && proxy.username != null) {
                     val credentials = Credentials.basic(proxy.username, proxy.password.orEmpty())
                     builder.proxyAuthenticator { _, response ->
+                        // already tried these credentials: give up instead of looping
+                        if (response.request.header("Proxy-Authorization") != null) return@proxyAuthenticator null
                         response.request.newBuilder().header("Proxy-Authorization", credentials).build()
                     }
                 }

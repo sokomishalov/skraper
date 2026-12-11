@@ -102,13 +102,19 @@ class KtorSkraperClient(
 
     companion object {
         /**
-         * HTTP proxies only: Ktor engines have no SOCKS support.
+         * Unauthenticated HTTP proxies only: Ktor engines have no SOCKS support and no safe proxy authentication.
          */
         @JvmStatic
         fun buildClient(config: SkraperClientConfig): HttpClient {
             val proxy = config.proxy
             if (proxy?.type == ProxyType.SOCKS) {
                 throw UnsupportedOperationException("SOCKS proxy is not supported by KtorSkraperClient, use OkHttpSkraperClient")
+            }
+
+            if (proxy?.username != null) {
+                // Ktor CIO has no proxy authentication of its own: the only way is a request header, which for https
+                // targets is sent on CONNECT and then on to the origin inside the tunnel, leaking the credentials.
+                throw UnsupportedOperationException("Authenticated proxy is not supported by KtorSkraperClient, use OkHttpSkraperClient")
             }
 
             return HttpClient {
@@ -119,12 +125,6 @@ class KtorSkraperClient(
                 install(HttpTimeout) {
                     requestTimeoutMillis = config.readTimeout.toMillis()
                     connectTimeoutMillis = config.connectTimeout.toMillis()
-                }
-                if (proxy?.username != null) {
-                    defaultRequest {
-                        val token = java.util.Base64.getEncoder().encodeToString("${proxy.username}:${proxy.password.orEmpty()}".toByteArray(Charsets.UTF_8))
-                        header(HttpHeaders.ProxyAuthorization, "Basic $token")
-                    }
                 }
             }
         }

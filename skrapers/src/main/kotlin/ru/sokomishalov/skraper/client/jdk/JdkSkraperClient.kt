@@ -34,8 +34,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Client based on [HttpURLConnection]. Proxy credentials are sent as `Proxy-Authorization: Basic`,
- * which works for plain http targets; for https targets through an authenticated proxy prefer [ru.sokomishalov.skraper.client.okhttp.OkHttpSkraperClient].
+ * Client based on [HttpURLConnection].
+ *
+ * Proxy credentials are given to the JDK through a per-connection `Authenticator`; plain http targets over an http proxy
+ * additionally get a preemptive `Proxy-Authorization: Basic` header. The header is never sent to https origins.
+ * The JDK disables Basic authentication for https (CONNECT) tunnels by default
+ * (`jdk.http.auth.tunneling.disabledSchemes=Basic`) and this library does not change that global property: to use a
+ * Basic-authenticated proxy for https targets either start the JVM with `-Djdk.http.auth.tunneling.disabledSchemes=`
+ * or use [ru.sokomishalov.skraper.client.okhttp.OkHttpSkraperClient].
  */
 class JdkSkraperClient @JvmOverloads constructor(
     private val config: SkraperClientConfig = SkraperClientConfig()

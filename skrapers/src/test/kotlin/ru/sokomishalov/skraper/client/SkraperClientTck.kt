@@ -124,6 +124,9 @@ abstract class SkraperClientTck {
     fun `Unreachable proxy is used`() = runBlocking<Unit> {
         val proxied = clientWith(SkraperClientConfig(proxy = ProxyConfig(host = "127.0.0.1", port = 1)))
 
-        assertFails { proxied.request(HttpRequest("https://example.com")) }
+        val error = assertFails { proxied.request(HttpRequest("https://example.com")) }
+
+        // the connection to the proxy (port 1) is refused, not a response from example.com
+        assertTrue("Expected an IO failure, got $error") { generateSequence<Throwable>(error) { it.cause }.any { it is IOException } }
     }
 }
