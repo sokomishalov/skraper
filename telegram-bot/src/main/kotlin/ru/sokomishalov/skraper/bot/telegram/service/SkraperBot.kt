@@ -70,14 +70,20 @@ class SkraperBot {
         return try {
             when {
                 latestPost != null -> {
-                    latestPost
-                        .media
-                        .associateWith { media ->
-                            Skrapers.download(
-                                media = media,
-                                destDir = tmpDir
+                    val media = latestPost.media
+                    media
+                        .mapIndexed { index, item ->
+                            // unique per item: default names (taken from the url) may collide in the shared tmpDir
+                            item to Skrapers.download(
+                                media = item,
+                                destDir = tmpDir,
+                                filename = when (media.size) {
+                                    1 -> latestPost.id
+                                    else -> "${latestPost.id}_${index + 1}"
+                                }
                             )
                         }
+                        .toMap()
                         .let { items ->
                             when {
                                 items.isNotEmpty() -> sendMedia(message, items)

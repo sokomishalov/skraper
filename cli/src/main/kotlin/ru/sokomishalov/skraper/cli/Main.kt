@@ -22,6 +22,7 @@ import com.github.ajalt.mordant.terminal.Terminal
 import com.xenomachina.argparser.ArgParser
 import com.xenomachina.argparser.SystemExitException
 import com.xenomachina.argparser.mainBody
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -159,7 +160,7 @@ private fun Request.persistMedia(posts: List<Post>, parsedArgs: Args): Int {
                 posts.flatMap { post ->
                     post.media.mapIndexed { index, media ->
                         async {
-                            runCatching {
+                            runCatchingCancellable {
                                 Skrapers.download(
                                     media = media,
                                     destDir = targetDir,
@@ -184,6 +185,20 @@ private fun Request.persistMedia(posts: List<Post>, parsedArgs: Args): Int {
         return if (failed > 0) EXIT_FAILURE else 0
     } finally {
         executor.shutdown()
+    }
+}
+
+/**
+ * Like [runCatching], but a [CancellationException] is rethrown, so a cancelled download is never reported as failed
+ * and cancellation still reaches the enclosing scope.
+ */
+internal inline fun <T> runCatchingCancellable(block: () -> T): Result<T> {
+    return try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Result.failure(e)
     }
 }
 
