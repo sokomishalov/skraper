@@ -43,7 +43,7 @@ class VkParserTest {
         assertEquals("wall-10639516_72146253", first.id)
         assertEquals("https://vk.com/wall-10639516_72146253", first.url)
         assertEquals(Instant.ofEpochSecond(1773649147), first.publishedAt)
-        assertFalse(first.text.isNullOrBlank())
+        assertTrue(first.text.orEmpty().startsWith("Псс, парень! Тебе сюда:"), first.text)
         assertEquals(1, first.statistics.likes)
         assertEquals(0, first.statistics.reposts)
         assertEquals(0, first.statistics.comments)

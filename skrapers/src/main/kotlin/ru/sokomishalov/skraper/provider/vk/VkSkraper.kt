@@ -15,6 +15,7 @@
  */
 package ru.sokomishalov.skraper.provider.vk
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import ru.sokomishalov.skraper.Skraper
@@ -34,6 +35,7 @@ import ru.sokomishalov.skraper.internal.serialization.getString
 import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
 import ru.sokomishalov.skraper.model.*
 import java.net.URLEncoder
+import java.nio.charset.Charset
 import java.time.Duration
 
 /**
@@ -60,7 +62,14 @@ open class VkSkraper @JvmOverloads constructor(
         val ownerId = first.ownerId ?: return@flow
         var cursor = first.nextFrom
         while (cursor != null) {
-            val page = fetchWallPage(ownerId = ownerId, startFrom = cursor)
+            // pagination is best effort: when the anonymous token path breaks, keep what was already emitted
+            val page = try {
+                fetchWallPage(ownerId = ownerId, startFrom = cursor)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                break
+            }
             if (page.posts.isEmpty()) break
             emitBatch(page.posts) { this }
             cursor = page.nextFrom
@@ -106,8 +115,18 @@ open class VkSkraper @JvmOverloads constructor(
     }
 
     private suspend fun fetchPageHtml(path: String): String? {
-        val bytes = client.request(HttpRequest(url = BASE_URL.buildFullURL(path = path), headers = PAGE_HEADERS)).body
-        return bytes?.toString(WIN_1251_ENCODING)
+        val response = client.request(HttpRequest(url = BASE_URL.buildFullURL(path = path), headers = PAGE_HEADERS))
+        val charset = response.headers.entries
+            .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+            ?.value
+            ?.substringAfter("charset=", "")
+            ?.substringBefore(";")
+            ?.trim()
+            ?.trim('"')
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { runCatching { Charset.forName(it) }.getOrNull() }
+            ?: WIN_1251_ENCODING
+        return response.body?.toString(charset)
     }
 
     private suspend fun fetchWallPage(ownerId: String, startFrom: String): VkWallPage {
@@ -141,7 +160,8 @@ open class VkSkraper @JvmOverloads constructor(
         private const val API_VERSION = "5.199"
         private const val API_PAGE_SIZE = 100
 
-        // public identifiers of VK's own web client, used by the site itself for anonymous visitors
+        // VK's public web-client identifiers: static per client release and not user credentials (unlike runtime-rotating
+        // values such as doc_ids). If VK changes them, the anonymous token request fails and [getPosts] degrades to the first page only.
         private const val WEB_APP_ID = "6287487"
         private const val WEB_APP_SECRET = "QbYic1K3lEV5kTGiqlq2"
 
