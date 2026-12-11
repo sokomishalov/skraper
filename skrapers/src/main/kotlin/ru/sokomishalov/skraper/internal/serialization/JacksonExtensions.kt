@@ -24,7 +24,6 @@ import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS
 import com.fasterxml.jackson.databind.SerializationFeature.*
 import com.fasterxml.jackson.databind.json.JsonMapper
-import com.fasterxml.jackson.databind.node.MissingNode
 
 
 /**
@@ -48,16 +47,26 @@ internal fun JsonNode.getByKeyContaining(keyPart: String): JsonNode? {
         ?.value
 }
 
+/**
+ * First of [paths] holding a value; missing nodes and explicit JSON `null` are skipped.
+ */
 internal fun JsonNode.getFirstByPath(vararg paths: String, delimiter: String = "."): JsonNode? {
     return paths
+        .asSequence()
         .map { at("/${it.replace(delimiter, "/")}") }
-        .firstOrNull { it !is MissingNode }
+        .firstOrNull { it.isPresent() }
 }
 
+/**
+ * Node at [path], or null when it is missing or an explicit JSON `null`
+ * (so [getString] never returns the text "null" and [getInt]/[getLong]/[getDouble] never return 0 for it).
+ */
 internal fun JsonNode.getByPath(path: String, delimiter: String = "."): JsonNode? {
     return at("/${path.replace(delimiter, "/")}")
-        ?.takeIf { it !is MissingNode }
+        ?.takeIf { it.isPresent() }
 }
+
+private fun JsonNode.isPresent(): Boolean = !isMissingNode && !isNull
 
 internal inline fun JsonNode.getInt(path: String, delimiter: String = "."): Int? {
     return getByPath(path = path, delimiter = delimiter)?.asInt()

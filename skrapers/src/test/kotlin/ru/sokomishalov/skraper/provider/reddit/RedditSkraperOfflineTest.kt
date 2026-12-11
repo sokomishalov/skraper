@@ -1,0 +1,65 @@
+/*
+ * Copyright (c) 2019-present Mikhael Sokolov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package ru.sokomishalov.skraper.provider.reddit
+
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import ru.sokomishalov.skraper.client.HttpRequest
+import ru.sokomishalov.skraper.client.HttpResponse
+import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.fixture
+
+class RedditSkraperOfflineTest {
+
+    /** Answers every listing request with [body]; fails instead of looping forever. */
+    private class FakeClient(private val body: String) : SkraperClient {
+        val requests = mutableListOf<String>()
+
+        override suspend fun request(request: HttpRequest): HttpResponse {
+            requests += request.url
+            check(requests.size <= MAX_REQUESTS) { "pagination did not terminate: $requests" }
+            return HttpResponse(body = body.toByteArray())
+        }
+    }
+
+    @Test
+    fun `stops when the listing has no after cursor`() = runBlocking {
+        val client = FakeClient(fixture("reddit/synthetic-listing.json").replace("\"after\":\"t3_synth3\"", "\"after\":null"))
+
+        val posts = RedditSkraper(client).getPosts("/r/synthetic").toList()
+
+        assertEquals(3, posts.size)
+        assertEquals(1, client.requests.size)
+    }
+
+    @Test
+    fun `stops on a repeated after cursor`() = runBlocking {
+        val client = FakeClient(fixture("reddit/synthetic-listing.json"))
+
+        val posts = RedditSkraper(client).getPosts("/r/synthetic").toList()
+
+        assertEquals(6, posts.size)
+        assertEquals(2, client.requests.size)
+        assertTrue(client.requests[1].contains("after=t3_synth3"), client.requests[1])
+    }
+
+    private companion object {
+        const val MAX_REQUESTS = 10
+    }
+}

@@ -47,6 +47,12 @@ class JdkRedirectTest {
                     ex.responseHeaders.add("Set-Cookie", "s=1; Path=/")
                     ex.sendResponseHeaders(302, -1)
                 }
+                "/missing" -> {
+                    val bytes = "not here".toByteArray()
+                    ex.sendResponseHeaders(404, bytes.size.toLong())
+                    ex.responseBody.use { it.write(bytes) }
+                }
+                "/empty-error" -> ex.sendResponseHeaders(503, -1)
                 "/post-redirect" -> {
                     ex.responseHeaders.add("Location", "/next/target")
                     ex.sendResponseHeaders(303, -1)
@@ -90,5 +96,16 @@ class JdkRedirectTest {
 
         assertEquals(200, resp.status)
         assertEquals(listOf("POST" to "payload", "GET" to ""), seen.map { it.method to it.body })
+    }
+
+    @Test
+    fun `Error status is returned with its body instead of throwing`() = runBlocking {
+        val notFound = JdkSkraperClient().request(HttpRequest("$base/missing"))
+        assertEquals(404, notFound.status)
+        assertEquals("not here", notFound.body!!.decodeToString())
+
+        val unavailable = JdkSkraperClient().request(HttpRequest("$base/empty-error"))
+        assertEquals(503, unavailable.status)
+        assertEquals(0, unavailable.body?.size ?: 0)
     }
 }

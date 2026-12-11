@@ -27,7 +27,7 @@ import ru.sokomishalov.skraper.client.HttpMethodType.POST
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_POSTS_BATCH
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.internal.serialization.*
 import ru.sokomishalov.skraper.internal.string.unescapeUrl
 import ru.sokomishalov.skraper.model.*
@@ -80,7 +80,7 @@ open class TwitchSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "twitch.tv" in url.host
+        return url.urlHostMatches("twitch.tv")
     }
 
     override suspend fun resolve(media: Media): Media {

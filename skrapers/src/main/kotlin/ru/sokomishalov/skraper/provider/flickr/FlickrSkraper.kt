@@ -16,6 +16,7 @@
 package ru.sokomishalov.skraper.provider.flickr
 
 import com.fasterxml.jackson.databind.JsonNode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import ru.sokomishalov.skraper.Skraper
@@ -28,7 +29,7 @@ import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.cache.ExpiringCache
 import ru.sokomishalov.skraper.internal.cache.withRetryOnStale
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 import java.net.URLEncoder
 import java.time.Duration
@@ -64,17 +65,24 @@ open class FlickrSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "flickr.com" in url.host
+        return url.urlHostMatches("flickr.com")
     }
 
     override suspend fun resolve(media: Media): Media {
         return when (media) {
             is Image -> {
                 val photoId = media.url.trimEnd('/').substringAfterLast("/")
-                val sizes = apiRequest(
-                    method = "flickr.photos.getSizes",
-                    params = mapOf("photo_id" to photoId)
-                )
+                // the api (site key, sizes) may fail: the photo page's open graph image is the fallback
+                val sizes = try {
+                    apiRequest(
+                        method = "flickr.photos.getSizes",
+                        params = mapOf("photo_id" to photoId)
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
                 FlickrParser.parseBestSize(sizes, media) ?: client.fetchOpenGraphMedia(media)
             }
             else -> media

@@ -21,6 +21,7 @@ package ru.sokomishalov.skraper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import ru.sokomishalov.skraper.client.HttpRequest
+import ru.sokomishalov.skraper.client.ProxyType
 import ru.sokomishalov.skraper.client.RetryingSkraperClient
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.SkraperClientConfig
@@ -35,6 +36,8 @@ import ru.sokomishalov.skraper.internal.ffmpeg.FfmpegRunner
 import ru.sokomishalov.skraper.internal.ffmpeg.buildFfmpegCommand
 import ru.sokomishalov.skraper.internal.net.path
 import ru.sokomishalov.skraper.internal.nio.looksLikeHtml
+import ru.sokomishalov.skraper.internal.nio.toSafeExtension
+import ru.sokomishalov.skraper.internal.nio.toSafeFileName
 import ru.sokomishalov.skraper.model.*
 import ru.sokomishalov.skraper.provider.bluesky.BlueskySkraper
 import ru.sokomishalov.skraper.provider.coub.CoubSkraper
@@ -95,7 +98,8 @@ object Skrapers {
      * The client type is the one picked automatically at startup (SPI client, else Ktor, OkHttp, Spring WebClient, JDK - first on the classpath).
      * It fails fast and changes nothing when that client cannot honour [config]:
      * - Ktor and Spring throw [UnsupportedOperationException] for a SOCKS proxy, Ktor also for proxy credentials.
-     *   [OkHttpSkraperClient] and the JDK client support every option; set [client] yourself to pick one.
+     * - [OkHttpSkraperClient] and [JdkSkraperClient] support HTTP proxies with credentials and SOCKS proxies without them;
+     *   they throw [UnsupportedOperationException] for an authenticated SOCKS proxy. Set [client] yourself to pick one.
      * - an SPI-provided [SkraperClient] cannot take a config: [IllegalStateException] unless [config] is the default one
      *   (then the SPI client is only wrapped with retries).
      *
@@ -208,10 +212,17 @@ object Skrapers {
 
     /**
      * Downloads media
+     *
+     * The file is always created directly in [destDir]: [filename] is sanitized (chars other than Unicode letters, combining marks, digits and `._-` become `_`, the name is capped at 200 UTF-8 bytes,
+     * `.`/`..`/empty become `media`) and the extension from the media url is kept only when it is 1-8 letters/digits,
+     * else a per-type default is used (png, mp4, mp3, bin). HLS (`m3u8`) and `webm` media are converted to mp4 by [ffmpegRunner].
+     *
      * @param media item to download
      * @param destDir destination directory for media
      * @param filename custom destination file name without extension
      * @param headers extra request headers (e.g. `User-Agent`, `Referer`) for the media request; ffmpeg gets them via `-headers`
+     * @throws IOException on a failed request, an HTML page instead of media, a non-zero ffmpeg exit (the partial file is removed),
+     *   HLS/webm over a SOCKS proxy (ffmpeg can't use it), or a target that would resolve outside [destDir] (e.g. a symlink)
      */
     suspend fun download(
         media: Media,
@@ -221,46 +232,30 @@ object Skrapers {
     ): File {
         val resolved = resolve(media)
         val extension = resolved.extractFileExtension()
+        val safeName = filename.toSafeFileName()
 
         destDir.mkdirs()
-        val destFile = File("${destDir.absolutePath}${File.separator}${filename}.${extension}")
 
         return when (extension) {
-
             // m3u8 download and convert to mp4 with ffmpeg
-            "m3u8" -> {
-                val destFileMp4Path = destFile.absolutePath.replace("m3u8", "mp4")
-                val cmd = buildFfmpegCommand(
-                    input = resolved.url,
-                    output = destFileMp4Path,
-                    extra = listOf("-c", "copy", "-bsf:a", "aac_adtstoasc"),
-                    proxy = clientConfig.proxy,
-                    headers = headers
-                )
-
-                ffmpegRunner.run(cmd)
-
-                File(destFileMp4Path)
-            }
+            "m3u8" -> convertWithFfmpeg(
+                media = resolved,
+                output = destDir.childFile("$safeName.mp4"),
+                extra = listOf("-c", "copy", "-bsf:a", "aac_adtstoasc"),
+                headers = headers
+            )
 
             // webm download and convert to mp4 with ffmpeg
-            "webm" -> {
-                val destFileMp4Path = destFile.absolutePath.replace("webm", "mp4")
-                val cmd = buildFfmpegCommand(
-                    input = resolved.url,
-                    output = destFileMp4Path,
-                    extra = listOf("-strict", "experimental"),
-                    proxy = clientConfig.proxy,
-                    headers = headers
-                )
-
-                ffmpegRunner.run(cmd)
-
-                File(destFileMp4Path)
-            }
+            "webm" -> convertWithFfmpeg(
+                media = resolved,
+                output = destDir.childFile("$safeName.mp4"),
+                extra = listOf("-strict", "experimental"),
+                headers = headers
+            )
 
             // otherwise try to download as is
             else -> {
+                val destFile = destDir.childFile("$safeName.$extension")
                 val requestHeaders = DEFAULT_HEADERS.filterKeys { default -> headers.keys.none { it.equals(default, ignoreCase = true) } } + headers
                 client.download(HttpRequest(url = resolved.url, headers = requestHeaders), destFile = destFile)
                 if (resolved !is UnknownMedia && destFile.exists() && destFile.looksLikeHtml()) {
@@ -272,14 +267,57 @@ object Skrapers {
         }
     }
 
-    private fun Media.extractFileExtension(): String {
-        val filename = url.path
+    private suspend fun convertWithFfmpeg(media: Media, output: File, extra: List<String>, headers: Map<String, String>): File {
+        val proxy = clientConfig.proxy
+        // ffmpeg has no SOCKS support for http(s) inputs: it would silently connect directly
+        if (proxy != null && proxy.type == ProxyType.SOCKS) throw IOException("HLS/webm download over a SOCKS proxy is not supported")
 
-        return when (this) {
-            is Image -> filename.substringAfterLast(".", "png")
-            is Video -> filename.substringAfterLast(".", "mp4")
-            is Audio -> filename.substringAfterLast(".", "mp3")
-            is UnknownMedia -> filename.substringAfterLast(".")
+        val cmd = buildFfmpegCommand(
+            input = media.url,
+            output = output.absolutePath,
+            extra = extra,
+            proxy = proxy,
+            headers = headers
+        )
+
+        val runner = ffmpegRunner
+        val (exitCode, log) = try {
+            // the built-in runner also reports ffmpeg's output; a custom (SPI) runner only its exit code
+            if (runner.javaClass == FfmpegCliRunner::class.java) {
+                (runner as FfmpegCliRunner).execute(cmd).let { it.exitCode to it.output }
+            } else {
+                runner.run(cmd) to ""
+            }
+        } catch (e: Throwable) {
+            output.delete()
+            throw e
+        }
+
+        if (exitCode != 0) {
+            output.delete()
+            val tail = log.trim().takeLast(MAX_FFMPEG_ERROR_CHARS)
+            throw IOException("ffmpeg exited with $exitCode for ${media.url}" + if (tail.isNotEmpty()) ": $tail" else "")
+        }
+        return output
+    }
+
+    /**
+     * [name] in this directory; throws when it would resolve elsewhere (e.g. an existing symlink pointing outside).
+     */
+    private fun File.childFile(name: String): File {
+        val file = File(absoluteFile, name)
+        if (file.canonicalFile.parentFile != canonicalFile) throw IOException("Refusing to write $name outside $this")
+        return file
+    }
+
+    private fun Media.extractFileExtension(): String {
+        val extension = url.path.substringAfterLast("/").substringAfterLast(".", "").toSafeExtension()
+
+        return extension ?: when (this) {
+            is Image -> "png"
+            is Video -> "mp4"
+            is Audio -> "mp3"
+            is UnknownMedia -> "bin"
         }
     }
 
@@ -350,6 +388,8 @@ object Skrapers {
         val spiFfmpegRunner = spi<FfmpegRunner>().firstOrNull()
         return spiFfmpegRunner ?: FfmpegCliRunner()
     }
+
+    private const val MAX_FFMPEG_ERROR_CHARS = 1000
 
     private inline fun <reified T> spi(): List<T> = ServiceLoader.load(T::class.java)?.toList().orEmpty()
 

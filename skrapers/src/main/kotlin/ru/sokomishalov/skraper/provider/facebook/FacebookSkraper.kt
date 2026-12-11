@@ -27,7 +27,7 @@ import ru.sokomishalov.skraper.internal.consts.ACCEPT_LANGUAGE_HEADER
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_ACCEPT_LANGUAGE_HEADER
 import ru.sokomishalov.skraper.internal.consts.USER_AGENT_HEADER
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
@@ -60,7 +60,7 @@ open class FacebookSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return arrayOf("facebook.com", "fb.watch").any { it in url.host }
+        return url.urlHostMatches("facebook.com", "fb.watch")
     }
 
     override suspend fun resolve(media: Media): Media {

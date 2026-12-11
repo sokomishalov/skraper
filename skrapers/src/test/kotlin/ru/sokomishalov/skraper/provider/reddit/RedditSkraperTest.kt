@@ -23,6 +23,7 @@ import ru.sokomishalov.skraper.provider.AbstractSkraperTest
 /**
  * @author sokomishalov
  */
+@Disabled("Reddit blocks anonymous requests from many IPs (HTML block page here); re-test through a proxy")
 class RedditSkraperTest : AbstractSkraperTest() {
     override val skraper = RedditSkraper(client = client)
     private val community: String = "r/memes"

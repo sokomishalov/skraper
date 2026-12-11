@@ -118,9 +118,18 @@ internal object YoutubeParser {
             .readJsonNodes()
     }
 
+    /** `MrBeast` of `/@MrBeast` or `http://www.youtube.com/@MrBeast`; null for `/channel/<id>` urls. */
+    private fun String.handle(): String? {
+        return substringAfterLast("/").takeIf { it.startsWith("@") }?.removePrefix("@")?.takeIf { it.isNotBlank() }
+    }
+
     private fun JsonNode.toChannelAuthor(): Author? {
         val name = getString("metadata.channelMetadataRenderer.title") ?: return null
-        return Author(name = name, url = getString("metadata.channelMetadataRenderer.channelUrl"))
+        return Author(
+            nick = getString("metadata.channelMetadataRenderer.vanityChannelUrl")?.handle(),
+            name = name,
+            url = getString("metadata.channelMetadataRenderer.channelUrl")
+        )
     }
 
     private fun JsonNode.toLockupPost(now: Instant, channel: Author?): Post {
@@ -167,7 +176,7 @@ internal object YoutubeParser {
             ),
             media = videos,
             url = videos.firstOrNull()?.url,
-            author = authorName?.let { Author(name = it, url = authorPath?.let { p -> BASE_URL + p }) }
+            author = authorName?.let { Author(nick = authorPath?.handle(), name = it, url = authorPath?.let { p -> BASE_URL + p }) }
         )
     }
 

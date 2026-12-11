@@ -24,7 +24,7 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostOrNull
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
@@ -57,7 +57,7 @@ open class RutubeSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return runCatching { url.host.lowercase() }.getOrNull() in setOf("rutube.ru", "www.rutube.ru")
+        return url.urlHostOrNull() in HOSTS
     }
 
     override suspend fun resolve(media: Media): Media {
@@ -84,6 +84,7 @@ open class RutubeSkraper @JvmOverloads constructor(
     }
 
     companion object {
-        const val API_URL: String = "https://rutube.ru/api"
+        private const val API_URL: String = "https://rutube.ru/api"
+        private val HOSTS = setOf("rutube.ru", "www.rutube.ru")
     }
 }

@@ -29,8 +29,8 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
 import ru.sokomishalov.skraper.internal.net.path
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 
 /**
@@ -48,6 +48,14 @@ open class TelegramSkraper @JvmOverloads constructor(
 
             val cursorId = nextPath.substringAfterLast("/").toLongOrNull()
             val nextCursor = TelegramParser.parseNextCursor(document, cursorId) ?: break
+            val nextCursorId = nextCursor.substringAfterLast("/").toLongOrNull()
+
+            // the oldest post is normally the next cursor (emitted with the next page); when it does not move back
+            // (start of the channel, or an unreadable id) it is the last post: emit it now and stop
+            if (nextCursorId == null || (cursorId != null && nextCursorId >= cursorId)) {
+                emitBatch(TelegramParser.parsePosts(document, cursorId, includeCursor = true)) { this }
+                break
+            }
 
             emitBatch(TelegramParser.parsePosts(document, cursorId)) { this }
 
@@ -63,12 +71,12 @@ open class TelegramSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "t.me" in url.host
+        return url.urlHostMatches(*HOSTS)
     }
 
     override suspend fun resolve(media: Media): Media {
         return when {
-            media.url.host.removePrefix("www.") in BASE_URL.host -> {
+            media.url.urlHostMatches(*HOSTS) -> {
                 val path = media.url.path.removePrefix("/s")
                 val posts = getPosts(path)
                 posts.firstOrNull { it.id == path }?.media?.firstOrNull() ?: media
@@ -83,5 +91,6 @@ open class TelegramSkraper @JvmOverloads constructor(
 
     companion object {
         const val BASE_URL: String = "https://t.me"
+        private val HOSTS = arrayOf("t.me", "telegram.me")
     }
 }

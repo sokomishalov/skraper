@@ -23,7 +23,7 @@ import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.client.*
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 
 class CoubSkraper(
@@ -46,7 +46,7 @@ class CoubSkraper(
     }
 
     override fun supports(url: String): Boolean {
-        return "coub.com" in url.host
+        return url.urlHostMatches("coub.com")
     }
 
     override suspend fun resolve(media: Media): Media {

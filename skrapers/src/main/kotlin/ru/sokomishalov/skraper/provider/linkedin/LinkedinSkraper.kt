@@ -23,7 +23,7 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
@@ -52,8 +52,7 @@ open class LinkedinSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        val host = runCatching { url.host }.getOrNull() ?: return false
-        return host == "linkedin.com" || host.endsWith(".linkedin.com")
+        return url.urlHostMatches("linkedin.com")
     }
 
     override suspend fun resolve(media: Media): Media = media

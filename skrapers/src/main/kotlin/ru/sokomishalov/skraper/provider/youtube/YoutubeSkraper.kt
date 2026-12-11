@@ -19,6 +19,7 @@
 
 package ru.sokomishalov.skraper.provider.youtube
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.jsoup.nodes.Document
@@ -28,7 +29,7 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 
 open class YoutubeSkraper @JvmOverloads constructor(
@@ -46,12 +47,18 @@ open class YoutubeSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return arrayOf("youtube.com", "youtu.be").any { it in url.host }
+        return url.urlHostMatches("youtube.com", "youtu.be")
     }
 
     override suspend fun resolve(media: Media): Media {
         return when (media) {
-            is Video -> runCatching { YoutubeVideoResolver(client = client).getVideo(media) }.getOrNull() ?: media
+            is Video -> try {
+                YoutubeVideoResolver(client = client).getVideo(media) ?: media
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                media
+            }
             else -> media
         }
     }

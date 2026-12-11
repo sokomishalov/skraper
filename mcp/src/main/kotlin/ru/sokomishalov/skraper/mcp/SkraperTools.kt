@@ -47,6 +47,8 @@ import ru.sokomishalov.skraper.model.Post
 import ru.sokomishalov.skraper.model.UnknownMedia
 import ru.sokomishalov.skraper.model.Video
 import java.io.File
+import java.net.URLDecoder
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -106,11 +108,18 @@ internal object SkraperTools {
         if (!destDir.isDirectory && !destDir.mkdirs()) return@tool error("Cannot create directory $dir")
         val media = mediaOf(url, type) ?: return@tool invalidType(type)
 
-        val file = Skrapers.download(media = media, destDir = destDir)
-        when {
-            file.isFile && file.length() > 0 -> ok(mapper.writeValueAsString(mapOf("path" to file.absolutePath, "size" to file.length())))
-            // m3u8/webm go through ffmpeg, whose failure is silent
-            else -> error("Download of $url produced no file at ${file.absolutePath} (HLS/webm media need ffmpeg on PATH)")
+        val canonicalDir = destDir.canonicalFile
+        val name = reserveFileName(canonicalDir, mediaFileName(url))
+        try {
+            val file = Skrapers.download(media = media, destDir = canonicalDir, filename = name).canonicalFile
+            when {
+                file.parentFile != canonicalDir -> error("Download of $url resolved outside $canonicalDir: $file")
+                file.isFile && file.length() > 0 -> ok(mapper.writeValueAsString(mapOf("path" to file.path, "size" to file.length())))
+                // ffmpeg failures throw in Skrapers.download; an empty result is still possible (e.g. an empty response body)
+                else -> error("Download of $url produced no file at $file (HLS/webm media need ffmpeg on PATH)")
+            }
+        } finally {
+            releaseFileName(canonicalDir, name)
         }
     }
 
@@ -187,9 +196,33 @@ internal object SkraperTools {
             block()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: VirtualMachineError) {
+            throw e
+        } catch (e: Throwable) {
             error("Failed to $action: ${e.message ?: e.javaClass.simpleName}")
         }
+    }
+
+    /** Base names (without extension) picked by downloads still running, so two concurrent calls never pick the same file. */
+    private val reservedNames = mutableSetOf<File>()
+
+    /**
+     * [base], or `base_1`, `base_2`, … : the first name with no existing `name.*` file in [dir] (the extension is only known after resolving)
+     * and not reserved by a running download. Never overwrites a file.
+     */
+    internal fun reserveFileName(dir: File, base: String): String = synchronized(reservedNames) {
+        val taken = dir.list().orEmpty().map { it.substringBeforeLast(".") }.toSet()
+        val name = generateSequence(0) { it + 1 }
+            .map { n -> if (n == 0) base else "${base}_$n" }
+            .first { it !in taken && File(dir, it) !in reservedNames }
+        val target = File(dir, name).canonicalFile
+        check(target.parentFile == dir.canonicalFile) { "File name $name escapes $dir" }
+        reservedNames += File(dir, name)
+        name
+    }
+
+    private fun releaseFileName(dir: File, name: String) = synchronized(reservedNames) {
+        reservedNames -= File(dir, name)
     }
 
     private fun ok(json: String) = ToolOutput(json)
@@ -241,6 +274,24 @@ internal object SkraperTools {
         JsonSubTypes.Type(UnknownMedia::class, name = "unknown"),
     )
     private abstract class MediaTypeMixin
+}
+
+/**
+ * Safe file name (without extension) unique per URL: the sanitized last path segment (or `media`) plus 8 hex chars of the URL's SHA-256,
+ * so `watch?v=a` and `watch?v=b` never collide. Only `[A-Za-z0-9_-]` survive, so it can't contain separators or `..`.
+ */
+internal fun mediaFileName(url: String): String {
+    val withoutQuery = url.substringBefore("#").substringBefore("?")
+    val path = if ("://" in withoutQuery) withoutQuery.substringAfter("://").substringAfter("/", "") else withoutQuery
+    val segment = path.trimEnd('/').substringAfterLast("/")
+    val decoded = runCatching { URLDecoder.decode(segment.replace("+", "%2B"), "UTF-8") }.getOrDefault(segment)
+    val stem = decoded.substringBeforeLast(".")
+        .replace(Regex("[^A-Za-z0-9_-]+"), "_")
+        .trim('_', '-')
+        .take(60)
+        .ifEmpty { "media" }
+    val hash = MessageDigest.getInstance("SHA-256").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(8)
+    return "$stem-$hash"
 }
 
 internal fun clampLimit(limit: Int): Int = limit.coerceIn(1, MAX_LIMIT)

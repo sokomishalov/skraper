@@ -26,7 +26,7 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.internal.cache.ExpiringCache
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostOrNull
 import ru.sokomishalov.skraper.internal.serialization.JSON_MAPPER
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
@@ -74,8 +74,7 @@ open class ThreadsSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        val host = runCatching { url.host }.getOrNull()?.lowercase()?.removePrefix("www.") ?: return false
-        return host == "threads.com" || host == "threads.net"
+        return url.urlHostOrNull() in HOSTS
     }
 
     /** Post media are direct CDN urls already. */
@@ -159,7 +158,14 @@ open class ThreadsSkraper @JvmOverloads constructor(
     private suspend fun discoverSession(shell: String): Session {
         val lsd = ThreadsParser.parseLsd(shell) ?: throw DiscoveryException("Threads LSD token was not found in the profile page")
         for (bundle in ThreadsParser.parseBundleUrls(shell).takeLast(MAX_SCANNED_BUNDLES).asReversed()) {
-            val js = client.request(HttpRequest(url = bundle)).body?.toString(Charsets.UTF_8) ?: continue
+            // one unavailable bundle must not abort the discovery: skip it like an unrelated one
+            val js = try {
+                client.request(HttpRequest(url = bundle)).body?.toString(Charsets.UTF_8)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } ?: continue
             val operation = ThreadsParser.parseOperation(js, FEED_OPERATION) ?: continue
             val flags = LinkedHashMap(SEED_FLAGS)
             operation.flags.forEach { flags.putIfAbsent(it, false) }
@@ -175,6 +181,7 @@ open class ThreadsSkraper @JvmOverloads constructor(
     companion object {
         private const val GRAPHQL_URL = "${ThreadsParser.WEB_URL}/api/graphql"
         private const val APP_ID = "238260118697367"
+        private val HOSTS = setOf("threads.com", "www.threads.com", "threads.net", "www.threads.net")
         private const val FEED_OPERATION = "BarcelonaProfileThreadsTabRefetchableDirectQuery"
         private const val LOGGED_IN_FLAG = "IsLoggedIn"
         private const val PAGE_SIZE = 10

@@ -21,6 +21,8 @@ import java.net.Proxy
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SkraperClientConfigTest {
 
@@ -59,5 +61,16 @@ class SkraperClientConfigTest {
     @Test
     fun `toString masks password`() {
         assertFalse("secret" in ProxyConfig.parse("http://u:secret@h:1").toString())
+    }
+
+    @Test
+    fun `invalid proxy url errors never echo the password`() {
+        listOf("http://user:s3cr et@host:8080", "http://user:s3cr%et@host:8080", "http://user:s3cret%@host:8080", "http://user:s3cret@ho st:8080").forEach { url ->
+            val e = assertFailsWith<IllegalArgumentException>(url) { ProxyConfig.parse(url) }
+            val message = e.message.orEmpty()
+            assertTrue(message.startsWith("Invalid proxy url"), message)
+            assertFalse("s3cr" in message, message)
+            assertNull(e.cause, url)
+        }
     }
 }

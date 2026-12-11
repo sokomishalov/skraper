@@ -17,10 +17,17 @@ package ru.sokomishalov.skraper.internal.ffmpeg
 
 
 /**
+ * Runs ffmpeg for HLS/webm downloads; pluggable through `ServiceLoader` or `Skrapers.ffmpegRunner`.
+ *
  * @author sokomishalov
  */
 fun interface FfmpegRunner {
 
+    /**
+     * @param cmd ffmpeg arguments (without the binary), split as [splitFfmpegArgs] does; with an HTTP proxy configured it
+     *   contains `-http_proxy http://[user:password@]host:port`, so don't log it
+     * @return the exit code: anything but 0 makes `Skrapers.download` fail and delete the partial output
+     */
     suspend fun run(cmd: String): Int
 
 }

@@ -121,4 +121,18 @@ class SkraperClientProxyTest {
         }
         assertEquals("SOCKS proxy is not supported by SpringReactiveSkraperClient, use OkHttpSkraperClient", e.message)
     }
+
+    @Test
+    fun `Jdk and OkHttp refuse SOCKS proxy credentials instead of dropping them`() {
+        val config = SkraperClientConfig(proxy = ProxyConfig(type = ProxyType.SOCKS, host = "h", port = 1, username = "u", password = "secret"))
+
+        val jdk = assertFailsWith<UnsupportedOperationException> { JdkSkraperClient(config) }
+        assertEquals("SOCKS proxy authentication is not supported by JdkSkraperClient", jdk.message)
+        val okhttp = assertFailsWith<UnsupportedOperationException> { OkHttpSkraperClient(config) }
+        assertEquals("SOCKS proxy authentication is not supported by OkHttpSkraperClient", okhttp.message)
+
+        // SOCKS without credentials stays supported
+        JdkSkraperClient(config.copy(proxy = config.proxy!!.copy(username = null, password = null)))
+        OkHttpSkraperClient(config.copy(proxy = config.proxy!!.copy(username = null, password = null)))
+    }
 }

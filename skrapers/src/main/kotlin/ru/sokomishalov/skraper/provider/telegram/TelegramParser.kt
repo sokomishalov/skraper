@@ -35,11 +35,11 @@ internal object TelegramParser {
 
     /**
      * Posts of the page that are older than or equal to [cursorId], newest first.
-     * The last (oldest) node is not part of the result: it is the next page cursor, see [parseNextCursor].
+     * The last (oldest) node is not part of the result unless [includeCursor]: it is the next page cursor, see [parseNextCursor].
      */
-    fun parsePosts(document: Document?, cursorId: Long? = null): List<Post> {
+    fun parsePosts(document: Document?, cursorId: Long? = null, includeCursor: Boolean = false): List<Post> {
         return messageNodes(document, cursorId)
-            .dropLast(1)
+            .let { if (includeCursor) it else it.dropLast(1) }
             .map { it.toPost() }
     }
 

@@ -28,8 +28,8 @@ import ru.sokomishalov.skraper.client.fetchJson
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_POSTS_BATCH
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
 import ru.sokomishalov.skraper.internal.net.path
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 
 open class RedditSkraper @JvmOverloads constructor(
@@ -38,6 +38,7 @@ open class RedditSkraper @JvmOverloads constructor(
 
     override fun getPosts(path: String): Flow<Post> = flow {
         var nextPage: String? = null
+        val seenCursors = mutableSetOf<String>()
 
         while (true) {
             val response = client.fetchJson(
@@ -56,7 +57,8 @@ open class RedditSkraper @JvmOverloads constructor(
 
             emitBatch(posts) { this }
 
-            nextPage = RedditParser.parseNextCursor(response)
+            // no cursor: end of the listing; a cursor seen before would refetch the same pages
+            nextPage = RedditParser.parseNextCursor(response)?.takeIf { seenCursors.add(it) } ?: break
         }
     }
 
@@ -74,7 +76,7 @@ open class RedditSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "reddit.com" in url.host
+        return url.urlHostMatches("reddit.com")
     }
 
     override suspend fun resolve(media: Media): Media {

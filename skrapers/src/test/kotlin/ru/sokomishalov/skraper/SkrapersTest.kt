@@ -34,12 +34,14 @@ import ru.sokomishalov.skraper.client.ProxyType
 import ru.sokomishalov.skraper.client.RetryingSkraperClient
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.SkraperClientConfig
+import ru.sokomishalov.skraper.internal.ffmpeg.FfmpegRunner
 import ru.sokomishalov.skraper.internal.ffmpeg.buildFfmpegCommand
 import ru.sokomishalov.skraper.internal.ffmpeg.splitFfmpegArgs
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
+import ru.sokomishalov.skraper.model.UnknownMedia
 import ru.sokomishalov.skraper.model.Video
 import ru.sokomishalov.skraper.provider.facebook.FacebookSkraper
 import ru.sokomishalov.skraper.provider.mastodon.MastodonSkraper
@@ -260,16 +262,170 @@ class SkrapersTest {
         }
     }
 
+    private fun downloadOffline(media: Media, filename: String? = null, bytes: ByteArray = byteArrayOf(0, 0, 0, 0x20) + "ftypmp42".toByteArray()): Pair<File, File> {
+        val dir = Files.createTempDirectory("skraper-dl").toFile()
+        Skrapers.client = BytesClient(bytes)
+        Skrapers.providers = emptyList()
+        val file = runBlocking {
+            if (filename == null) Skrapers.download(media, dir) else Skrapers.download(media, dir, filename)
+        }
+        return dir to file
+    }
+
+    @Test
+    fun `download never writes outside destDir whatever the file name`() {
+        listOf(
+            "../../x" to ".._.._x.mp4",
+            "..\\..\\x" to ".._.._x.mp4",
+            "https://evil.example/a/b" to "https___evil.example_a_b.mp4",
+            ".." to "media.mp4",
+            "../Пост 42" to ".._Пост_42.mp4",
+            "" to "media.mp4",
+        ).forEach { (filename, expected) ->
+            withRestoredSkrapers {
+                val (dir, file) = downloadOffline(Video(url = "https://cdn.example.com/v.mp4"), filename)
+                try {
+                    assertEquals(dir.canonicalFile, file.canonicalFile.parentFile, filename)
+                    assertEquals(expected, file.name, filename)
+                    assertTrue(file.isFile, filename)
+                } finally {
+                    dir.deleteRecursively()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `download sanitizes the extension taken from the url`() {
+        listOf(
+            Video(url = "https://cdn.example.com/a.desktop/../x") to "out.mp4",
+            Video(url = "https://cdn.example.com/v.mp4;evil=1") to "out.mp4",
+            Video(url = "https://cdn.example.com/v.MP4") to "out.mp4",
+            Image(url = "https://cdn.example.com/i.verylongextension") to "out.png",
+            UnknownMedia(url = "https://cdn.example.com/blob") to "out.bin",
+        ).forEach { (media, expected) ->
+            withRestoredSkrapers {
+                val (dir, file) = downloadOffline(media, "out")
+                try {
+                    assertEquals(dir.canonicalFile, file.canonicalFile.parentFile, media.url)
+                    assertEquals(expected, file.name, media.url)
+                } finally {
+                    dir.deleteRecursively()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `download default file name from a hostile media url stays inside destDir`() {
+        withRestoredSkrapers {
+            val (dir, file) = downloadOffline(Video(url = "https://cdn.example.com/a/..%2F..%2Fevil.mp4"))
+            try {
+                assertEquals(dir.canonicalFile, file.canonicalFile.parentFile)
+                assertEquals("..%2F..%2Fevil.mp4".replace("%", "_"), file.name)
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun `download refuses to follow a symlink out of destDir`() {
+        val dir = Files.createTempDirectory("skraper-dl").toFile()
+        val outside = Files.createTempFile("skraper-outside", ".mp4").toFile()
+        withRestoredSkrapers {
+            try {
+                Files.createSymbolicLink(File(dir, "out.mp4").toPath(), outside.toPath())
+                Skrapers.client = BytesClient(byteArrayOf(1, 2, 3))
+                Skrapers.providers = emptyList()
+                assertThrows(IOException::class.java) {
+                    runBlocking { Skrapers.download(Video(url = "https://cdn.example.com/v.mp4"), dir, "out") }
+                }
+                assertEquals(0L, outside.length())
+            } finally {
+                dir.deleteRecursively()
+                outside.delete()
+            }
+        }
+    }
+
+    private class StubFfmpeg(private val exitCode: Int) : FfmpegRunner {
+        val commands = mutableListOf<String>()
+        override suspend fun run(cmd: String): Int {
+            commands += cmd
+            File(splitFfmpegArgs(cmd).last()).writeText("partial")
+            return exitCode
+        }
+    }
+
+    @Test
+    fun `hls download writes mp4 next to the requested name, even when the dir mentions m3u8`() {
+        val dir = Files.createTempDirectory("m3u8-webm-").toFile()
+        val ffmpeg = StubFfmpeg(0)
+        withRestoredSkrapers {
+            try {
+                Skrapers.ffmpegRunner = ffmpeg
+                Skrapers.providers = emptyList()
+                val file = runBlocking { Skrapers.download(Video(url = "https://cdn.example.com/m3u8/playlist.m3u8"), dir, "m3u8-video") }
+                assertEquals(File(dir, "m3u8-video.mp4").canonicalFile, file.canonicalFile)
+                assertTrue(file.isFile)
+                assertEquals(File(dir, "m3u8-video.mp4").canonicalPath, splitFfmpegArgs(ffmpeg.commands.single()).last().let { File(it).canonicalPath })
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun `failed ffmpeg run throws and removes the partial file`() {
+        val dir = Files.createTempDirectory("skraper-dl").toFile()
+        withRestoredSkrapers {
+            try {
+                Skrapers.ffmpegRunner = StubFfmpeg(1)
+                Skrapers.providers = emptyList()
+                val ex = assertThrows(IOException::class.java) {
+                    runBlocking { Skrapers.download(Video(url = "https://cdn.example.com/v.webm"), dir, "out") }
+                }
+                assertTrue(ex.message!!.contains("ffmpeg exited with 1 for https://cdn.example.com/v.webm"), ex.message)
+                assertEquals(0, dir.listFiles()!!.size)
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun `hls download over a SOCKS proxy is refused instead of connecting directly`() {
+        val dir = Files.createTempDirectory("skraper-dl").toFile()
+        val ffmpeg = StubFfmpeg(0)
+        withRestoredSkrapers {
+            try {
+                Skrapers.ffmpegRunner = ffmpeg
+                Skrapers.providers = emptyList()
+                Skrapers.clientConfig = SkraperClientConfig(proxy = ProxyConfig(ProxyType.SOCKS, "h", 1080))
+                val ex = assertThrows(IOException::class.java) {
+                    runBlocking { Skrapers.download(Video(url = "https://cdn.example.com/v.m3u8"), dir, "out") }
+                }
+                assertEquals("HLS/webm download over a SOCKS proxy is not supported", ex.message)
+                assertTrue(ffmpeg.commands.isEmpty())
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
     private inline fun withRestoredSkrapers(block: () -> Unit) {
         val client = Skrapers.client
         val providers = Skrapers.providers
         val config = Skrapers.clientConfig
+        val ffmpeg = Skrapers.ffmpegRunner
         try {
             block()
         } finally {
             Skrapers.client = client
             Skrapers.providers = providers
             Skrapers.clientConfig = config
+            Skrapers.ffmpegRunner = ffmpeg
         }
     }
 }

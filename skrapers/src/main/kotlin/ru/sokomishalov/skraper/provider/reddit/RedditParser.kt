@@ -36,8 +36,9 @@ internal object RedditParser {
             .map { it.toPost() }
     }
 
+    /** `data.after` of a listing, null at the end of the listing (json null or blank). */
     fun parseNextCursor(response: JsonNode?): String? {
-        return response?.getString("data.after")
+        return response?.get("data")?.get("after")?.takeIf { it.isTextual }?.asText()?.takeIf { it.isNotBlank() }
     }
 
     fun parsePageInfo(response: JsonNode?, isUser: Boolean): PageInfo? {

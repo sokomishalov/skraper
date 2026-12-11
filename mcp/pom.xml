@@ -38,7 +38,7 @@
         </dependency>
         <!--
             Runtime HTTP client. No ktor client is on the classpath (see the exclusion below),
-            so Skrapers' auto-detection in Skrapers.configure picks OkHttp, which supports authenticated and SOCKS proxies.
+            so Skrapers' auto-detection in Skrapers.configure picks OkHttp: HTTP(S) proxies with or without credentials, SOCKS proxies without credentials.
         -->
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>

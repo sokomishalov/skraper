@@ -25,7 +25,7 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
 
 
@@ -38,6 +38,7 @@ open class NinegagSkraper @JvmOverloads constructor(
 
     override fun getPosts(path: String): Flow<Post> = flow {
         var nextPath = path
+        val seenCursors = mutableSetOf<String>()
         while (true) {
             val page = getUserPage(path = nextPath)
 
@@ -46,7 +47,9 @@ open class NinegagSkraper @JvmOverloads constructor(
 
             emitBatch(posts) { this }
 
-            nextPath = "${path.substringBefore("?")}?${NinegagParser.parseNextCursor(page)}"
+            // no cursor: last page (an empty query would fetch the first page again); a cursor seen before: same pages again
+            val cursor = NinegagParser.parseNextCursor(page).takeIf { it.isNotBlank() && seenCursors.add(it) } ?: break
+            nextPath = "${path.substringBefore("?")}?$cursor"
         }
     }
 
@@ -55,7 +58,7 @@ open class NinegagSkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return "9gag.com" in url.host
+        return url.urlHostMatches("9gag.com")
     }
 
     override suspend fun resolve(media: Media): Media {

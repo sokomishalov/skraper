@@ -20,6 +20,7 @@
 
 package ru.sokomishalov.skraper.bot.telegram.service
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -30,9 +31,7 @@ import org.telegram.telegrambots.meta.api.objects.Update
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaVideo
 import org.telegram.telegrambots.meta.api.objects.message.Message
-import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
-import ru.sokomishalov.skraper.internal.net.path
 import ru.sokomishalov.skraper.model.*
 import java.io.File
 import java.nio.file.Files.createTempDirectory
@@ -54,24 +53,37 @@ class SkraperBot {
         if (url.isNullOrBlank()) return sendText(message, "URL not found in the message")
 
         // 2. find suitable skraper
-        val supportedSkraper: Skraper? = Skrapers.findSuitable(url)
-        if (supportedSkraper == null) return sendText(message, "Unsupported URL")
+        if (Skrapers.findSuitable(url) == null) return sendText(message, "Unsupported URL")
 
         // 3. try to either scrape posts and download attachments or just download attachment
-        val latestPost = runCatching { supportedSkraper.getPosts(path = url.path).firstOrNull() }.getOrNull()
+        // by url, so url-first providers (RSS, Mastodon, ...) get the full url, not only its path
+        val latestPost = try {
+            Skrapers.getPosts(url).firstOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.debug("No posts for $url: ${e.message}")
+            null
+        }
         val tmpDir = createTempDirectory("skraper-bot").toFile()
 
-        return runCatching {
+        return try {
             when {
                 latestPost != null -> {
-                    latestPost
-                        .media
-                        .associateWith { media ->
-                            Skrapers.download(
-                                media = media,
-                                destDir = tmpDir
+                    val media = latestPost.media
+                    media
+                        .mapIndexed { index, item ->
+                            // unique per item: default names (taken from the url) may collide in the shared tmpDir
+                            item to Skrapers.download(
+                                media = item,
+                                destDir = tmpDir,
+                                filename = when (media.size) {
+                                    1 -> latestPost.id
+                                    else -> "${latestPost.id}_${index + 1}"
+                                }
                             )
                         }
+                        .toMap()
                         .let { items ->
                             when {
                                 items.isNotEmpty() -> sendMedia(message, items)
@@ -91,8 +103,10 @@ class SkraperBot {
 
                 }
             }
-        }.getOrElse {
-            logger.error(it.message, it)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(e.message, e)
             saySorry(message)
         }
     }

@@ -78,7 +78,7 @@ class Args(parser: ArgParser) {
 
     val proxy by parser.storing(
         "--proxy",
-        help = "proxy url: scheme://[user:password@]host:port, schemes: http, https, socks, socks5"
+        help = "proxy url: scheme://[user:password@]host:port, schemes: http, https (both a plain-text HTTP CONNECT proxy), socks, socks5 (without credentials)"
     ).default { null }
 
     val timeout by parser.storing(

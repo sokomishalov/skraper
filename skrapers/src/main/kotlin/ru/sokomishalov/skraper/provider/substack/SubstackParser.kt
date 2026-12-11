@@ -80,7 +80,7 @@ internal object SubstackParser {
     /** Handle of a `substack.com/@handle` url. */
     fun parseHandle(url: String): String? {
         val uri = runCatching { URI(url) }.getOrNull() ?: return null
-        if (uri.host?.removePrefix("www.") != "substack.com") return null
+        if (uri.host?.lowercase()?.removePrefix("www.") != "substack.com") return null
         return uri.path.orEmpty().trim('/').split('/').firstOrNull()?.takeIf { it.startsWith("@") }?.drop(1)?.takeIf { it.isNotBlank() }
     }
 

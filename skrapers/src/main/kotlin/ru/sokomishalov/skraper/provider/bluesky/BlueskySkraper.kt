@@ -23,7 +23,7 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchString
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.net.host
+import ru.sokomishalov.skraper.internal.net.urlHostOrNull
 import ru.sokomishalov.skraper.model.Media
 import ru.sokomishalov.skraper.model.PageInfo
 import ru.sokomishalov.skraper.model.Post
@@ -32,7 +32,7 @@ import ru.sokomishalov.skraper.model.buildFullURL
 /**
  * Bluesky via the anonymous AppView API: `public.api.bsky.app` for profiles and author feeds,
  * `api.bsky.app` for hashtag search (`public.api` answers 403 there).
- * User posts are the account's own posts only (reposts are skipped; replies are kept).
+ * User posts are the account's own top-level posts only: replies are excluded by the request (`posts_no_replies`), reposts are skipped.
  * Paths: `/profile/<handle>` and `/hashtag/<tag>`. Video media is an HLS playlist (m3u8).
  *
  * @author sokomishalov
@@ -51,6 +51,7 @@ open class BlueskySkraper @JvmOverloads constructor(
         }
 
         var cursor: String? = null
+        val seenCursors = mutableSetOf<String>()
         do {
             val url = host.buildFullURL(
                 path = "/xrpc/$endpoint",
@@ -59,8 +60,7 @@ open class BlueskySkraper @JvmOverloads constructor(
             val json = client.fetchString(HttpRequest(url = url)) ?: break
             emitBatch(BlueskyParser.parsePosts(json)) { this }
             // a page may hold only reposts (skipped), so paginate on the cursor, not on emitted posts
-            val next = BlueskyParser.parseCursor(json)
-            cursor = next?.takeIf { it != cursor }
+            cursor = BlueskyParser.parseCursor(json)?.takeIf { seenCursors.add(it) }
         } while (cursor != null)
     }
 
@@ -76,14 +76,15 @@ open class BlueskySkraper @JvmOverloads constructor(
     }
 
     override fun supports(url: String): Boolean {
-        return runCatching { url.host.lowercase() }.getOrNull() in setOf("bsky.app", "www.bsky.app")
+        return url.urlHostOrNull() in HOSTS
     }
 
     override suspend fun resolve(media: Media): Media = media
 
     companion object {
-        const val PUBLIC_API_URL: String = "https://public.api.bsky.app"
-        const val SEARCH_API_URL: String = "https://api.bsky.app"
+        private const val PUBLIC_API_URL: String = "https://public.api.bsky.app"
+        private const val SEARCH_API_URL: String = "https://api.bsky.app"
+        private val HOSTS = setOf("bsky.app", "www.bsky.app")
         private const val PAGE_SIZE: Int = 100
     }
 }

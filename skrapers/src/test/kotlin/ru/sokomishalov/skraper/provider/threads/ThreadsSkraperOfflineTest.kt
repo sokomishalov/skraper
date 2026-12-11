@@ -28,6 +28,7 @@ import ru.sokomishalov.skraper.client.HttpResponse
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.fixture
 import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
+import java.io.IOException
 import java.net.URLDecoder
 
 class ThreadsSkraperOfflineTest {
@@ -49,6 +50,7 @@ class ThreadsSkraperOfflineTest {
         private val docId: String,
         private val requiredFlags: Set<String>,
         private val shell: String = fixture("threads/zuck-shell.html"),
+        private val failingUrls: Set<String> = emptySet(),
     ) : SkraperClient {
         val requests = mutableListOf<HttpRequest>()
         var discoveries = 0
@@ -59,6 +61,7 @@ class ThreadsSkraperOfflineTest {
         override suspend fun request(request: HttpRequest): HttpResponse {
             requests += request
             val url = request.url
+            if (url in failingUrls) throw IOException("bundle unavailable: $url")
             return when {
                 url == "https://www.threads.com/@zuck" -> ok(shell)
                 url.contains("/idRgniQpNIoGCCFz6GZw") -> ok(opBundles[minOf(discoveries++, opBundles.size - 1)])
@@ -183,6 +186,20 @@ class ThreadsSkraperOfflineTest {
         assertEquals(100, bundleRequests.map { it.url }.distinct().size)
         assertTrue(bundleRequests.first().url.endsWith("/b150.js"), bundleRequests.first().url)
         assertTrue(client.graphqlForms.isEmpty())
+    }
+
+    @Test
+    fun `a failing bundle is skipped during discovery`() = runBlocking {
+        // bundles are scanned from the end: the appended broken bundle is tried first and must not abort the discovery
+        val broken = "https://static.cdninstagram.com/rsrc.php/v4/x0/r/broken.js"
+        val shell = fixture("threads/zuck-shell.html")
+            .replace("</body>", "<script type=\"application/json\">{\"more\":[\"${broken.replace("/", "\\/")}\"]}</script></body>")
+        val client = FakeClient(opBundles = listOf(bundle), docId = docId, requiredFlags = realFlags, shell = shell, failingUrls = setOf(broken))
+
+        val posts = ThreadsSkraper(client).getPosts("/@zuck").toList()
+
+        assertEquals(5, posts.size)
+        assertTrue(client.requests.any { it.url == broken })
     }
 
     @Test

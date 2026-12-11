@@ -18,7 +18,11 @@ package ru.sokomishalov.skraper.cli
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import ru.sokomishalov.skraper.model.Audio
 import ru.sokomishalov.skraper.model.Author
+import ru.sokomishalov.skraper.model.Image
+import ru.sokomishalov.skraper.model.UnknownMedia
+import ru.sokomishalov.skraper.model.Video
 import ru.sokomishalov.skraper.model.Post
 import java.time.Instant
 import kotlin.test.Test
@@ -95,12 +99,25 @@ class ArgsTest {
 
     @Test
     fun `buildClientConfig combines proxy and timeout`() {
-        val config = buildClientConfig("socks5://u:p@127.0.0.1:1080", "7")
-        assertEquals(ru.sokomishalov.skraper.client.ProxyType.SOCKS, config.proxy?.type)
+        val config = buildClientConfig("http://u:p@127.0.0.1:3128", "7")
+        assertEquals(ru.sokomishalov.skraper.client.ProxyType.HTTP, config.proxy?.type)
         assertEquals("u", config.proxy?.username)
+        assertEquals(ru.sokomishalov.skraper.client.ProxyType.SOCKS, buildClientConfig("socks5://127.0.0.1:1080", null).proxy?.type)
         assertEquals(java.time.Duration.ofSeconds(7), config.connectTimeout)
         assertEquals(java.time.Duration.ofSeconds(7), config.readTimeout)
         assertEquals(ru.sokomishalov.skraper.client.SkraperClientConfig(), buildClientConfig(null, null))
+    }
+
+    @Test
+    fun `media carry a type discriminator in json and yaml`() {
+        val posts = listOf(Post(id = "1", media = listOf(Image("https://cdn/i.jpg"), Video("https://cdn/v.mp4"), Audio("https://cdn/a.mp3"), UnknownMedia("https://cdn/x"))))
+
+        val json = Serialization.JSON.run { posts.serialize() }
+        val types = com.fasterxml.jackson.databind.ObjectMapper().readTree(json)[0]["media"].map { it["type"]?.asText() }
+        assertEquals(listOf("image", "video", "audio", "unknown"), types, json)
+
+        val yaml = Serialization.YAML.run { posts.serialize() }
+        assertTrue(yaml.contains("type: \"image\"") || yaml.contains("type: image"), yaml)
     }
 
     @Test

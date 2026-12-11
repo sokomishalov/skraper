@@ -55,16 +55,21 @@ open class RssSkraper @JvmOverloads constructor(
         return RssParser.parsePageInfo(xml, url)
     }
 
-    override fun supports(url: String): Boolean {
-        val path = runCatching { URL(url).path }.getOrNull()?.lowercase() ?: return false
-        return FEED_SUFFIXES.any { path.endsWith(it) } || "/rss/" in path
-    }
+    override fun supports(url: String): Boolean = url.isFeedUrl()
 
     override suspend fun resolve(media: Media): Media = media
 
     private fun absolute(path: String): String = if (path.startsWith("http")) path else baseUrl.trimEnd('/') + "/" + path.trimStart('/')
+}
 
-    private companion object {
-        val FEED_SUFFIXES = listOf(".rss", ".xml", ".atom", "/feed", "/feed/", "/rss", "/rss/")
-    }
+private val FEED_SUFFIXES = listOf(".rss", ".xml", ".atom", "/feed", "/feed/", "/rss", "/rss/")
+
+/**
+ * True when the path of this url has a feed shape (`.rss`, `.xml`, `.atom`, `/feed`, `/rss`, `/rss/...`).
+ * [RssSkraper] claims such urls; domain-less providers registered before it (Mastodon) and hosts whose feed
+ * the generic reader handles better (Hacker News) reject them so the feed reaches [RssSkraper].
+ */
+internal fun String.isFeedUrl(): Boolean {
+    val path = runCatching { URL(this).path }.getOrNull()?.lowercase() ?: return false
+    return FEED_SUFFIXES.any { path.endsWith(it) } || "/rss/" in path
 }

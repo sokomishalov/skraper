@@ -9,35 +9,44 @@ Skraper
 
 # Overview
 
-Kotlin/Java library and cli tool which allows scraping and downloading posts, attachments, other meta from more than 15
-sources without any authorization or full page rendering. Based on jsoup, jackson and kotlin-coroutines.
+Kotlin/Java library, cli tool and MCP server for scraping posts, page info and media from 30 public sources, built for
+two kinds of users:
+
+- AI agents: the [MCP server](#mcp-server) and the [cli](#cli-tool) (json on stdout) give an agent a uniform way to read
+  public pages, whatever the site
+- JVM applications: the [library](#kotlin-library) (Java 17+, Kotlin coroutines, Java interop included)
+
+Everything is anonymous: no login, no API keys, no page rendering. Based on jsoup, jackson and kotlin-coroutines.
 
 Repository contains:
 
+- [MCP server](#mcp-server)
 - [Cli tool](#cli-tool)
 - [Kotlin library](#kotlin-library)
+- [Development](#development)
 - [Telegram bot](#telegram-bot)
 
-Current list of implemented sources:
+Current list of implemented sources (sites change without notice, "partial" means anonymous access gives only a part
+of the data):
 
-- [Facebook](https://facebook.com)
-- [Instagram](https://instagram.com)
-- [Twitter](https://twitter.com)
-- [Youtube](https://youtube.com)
-- [TikTok](https://tiktok.com)
+- [Facebook](https://facebook.com) (partial: page info and the latest post; videos are not resolved)
+- [Instagram](https://instagram.com) (partial: profile info only, posts need authorization)
+- [Twitter / X](https://twitter.com) (partial: the latest ~5 tweets plus the pinned one)
+- [Youtube](https://youtube.com) (videos are not resolved to a direct url)
+- [TikTok](https://tiktok.com) (partial: the latest ~11 videos from the creator embed)
 - [Telegram](https://t.me)
 - [Twitch](https://twitch.tv)
-- [Reddit](https://reddit.com)
+- [Reddit](https://reddit.com) (blocks anonymous requests from many IPs, use a [proxy](#a-note-on-proxies))
 - [9GAG](https://9gag.com)
-- [Pinterest](https://pinterest.com)
+- [Pinterest](https://pinterest.com) (posts come from RSS)
 - [Flickr](https://flickr.com)
 - [Tumblr](https://tumblr.com)
-- [Vimeo](https://vimeo.com)
+- [Vimeo](https://vimeo.com) (lists come from RSS, media from the player config; DRM-protected videos can not be resolved)
 - [IFunny](https://ifunny.co)
 - [Coub](https://coub.com)
-- [VK](https://vk.com)
+- [VK](https://vk.com) (community walls; personal walls and photo/video resolving need authorization)
 - [Odnoklassniki](https://ok.ru)
-- [Pikabu](https://pikabu.ru)
+- [Pikabu](https://pikabu.ru) (currently blocked: DDoS-Guard serves a browser challenge to non-browser clients)
 - [Bluesky](https://bsky.app)
 - [Hacker News](https://news.ycombinator.com)
 - [Habr](https://habr.com) (hub and user article lists)
@@ -51,88 +60,134 @@ Current list of implemented sources:
 - [Mastodon](https://joinmastodon.org) (any instance)
 - RSS / Atom feeds (any site)
 
-# A note on proxies
+# MCP server
 
-Most social networks and content platforms are quite aggressive towards scraping: they rate-limit, captcha-wall and
-ban IP addresses which produce suspicious traffic. A high-quality proxy (especially a mobile one — platforms are very
-reluctant to ban mobile carrier IP ranges since thousands of real users share the same address) is essential for any
-serious scraping workload, otherwise sooner or later your requests will start failing.
+The `mcp` module is a [Model Context Protocol](https://modelcontextprotocol.io) server (stdio) which lets AI agents
+read posts, page info and media from all the sources above. Requires Java 17+.
 
-I highly recommend these providers, they work great in tandem with skraper:
+Build the fat jar (`mcp/target/skraper-mcp.jar`):
 
-- [mobileproxy.space](https://mobileproxy.space/?p=269737) — reliable mobile proxies with rotating IPs, wide geo
-  coverage and a convenient API
-- [proxys.io](https://proxys.io/?refid=461044) — affordable private IPv4/IPv6 and mobile proxies in many countries
+```bash
+./mvnw clean package -DskipTests=true -pl mcp -am
+```
 
-# Bugs
+Tools:
 
-Unfortunately, each web-site is subject to change without any notice, so the tool may work incorrectly because of that.
-If that happens, please let me know via an issue.
+- `list_providers`: supported providers
+- `get_posts(url, limit = 20 (max 100), since?)`: latest posts of a user/community/channel, newest first
+- `get_page_info(url)`: page/profile info
+- `resolve_media(url, type?)`: direct media url
+- `download_media(url, dir, type?)`: download media to an absolute directory (HLS/webm need `ffmpeg` on PATH)
+
+Environment variables: `SKRAPER_PROXY` (e.g. `http://user:pass@host:port`), `SKRAPER_TIMEOUT_SECONDS`.
+
+Claude Code:
+
+```bash
+claude mcp add skraper -- java -jar /path/skraper-mcp.jar
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "skraper": {
+      "command": "java",
+      "args": ["-jar", "/path/skraper-mcp.jar"],
+      "env": { "SKRAPER_PROXY": "http://user:pass@host:port" }
+    }
+  }
+}
+```
 
 # Cli tool
 
-Cli tool allows to:
-
-- download media with flag `--media-only` from almost all presented sources.
-- scrape posts meta information
+Prints the posts or the page info of a page as json, csv, xml or yaml to a file or to stdout (so it works in pipes and
+for agents), and downloads media with `--media-only`. Takes a full URL or a provider name and a path.
 
 Requirements:
 
-- Java: 1.8 +
-- Maven (optional)
+- Java: 17 +
+- Maven (optional, the wrapper `./mvnw` is included)
 
-Build tool
+Build (the result is `cli/target/cli.jar`):
 
 ```bash
-./mvnw clean package -DskipTests=true 
+./mvnw clean package -DskipTests -pl cli -am
 ```
 
-Usage:
+Run it with the `./skraper` script (`skraper.cmd` on Windows) or `java -jar cli/target/cli.jar`:
 
 ```bash
 ./skraper --help
 ```
 
+`TARGET` is either a full URL (the provider is detected automatically) or a provider name followed by a `PATH`.
+
 ```text
-usage: [-h] PROVIDER PATH [-n LIMIT] [-t TYPE] [-o OUTPUT] [-m]
-       [--parallel-downloads PARALLEL_DOWNLOADS]
+usage: [-h] TARGET... [-n LIMIT] [-t TYPE] [-o OUTPUT] [--stdout] [-m] [--info] [--since SINCE]
+       [--proxy PROXY] [--timeout TIMEOUT] [--parallel-downloads PARALLEL_DOWNLOADS]
 
 optional arguments:
   -h, --help                                show this help message and exit
 
-  -n LIMIT, --limit LIMIT                   posts limit (50 by default)
+  -n LIMIT, -l LIMIT, --limit LIMIT         posts limit (50 by default)
 
-  -t TYPE, --type TYPE                      output type, options: [log, csv, json, xml, yaml]
+  -t TYPE, --type TYPE                      output type, options: log, json, xml, yaml, csv
 
-  -o OUTPUT, --output OUTPUT                output path
+  -o OUTPUT, --output OUTPUT                output path, '-' writes to stdout (only the data goes
+                                            to stdout, logs and progress go to stderr)
+
+  --stdout                                  same as '-o -'
 
   -m, --media-only                          scrape media only
+
+  --info                                    print page info instead of posts
+
+  --since SINCE                             stop at the first post older than this ISO-8601 date
+                                            or instant, e.g. 2026-12-01 or 2026-12-01T10:00:00Z
+
+  --proxy PROXY                             proxy url: scheme://[user:password@]host:port,
+                                            schemes: http, https (both a plain-text HTTP CONNECT
+                                            proxy), socks, socks5 (without credentials)
+
+  --timeout TIMEOUT                         connect and read timeout in seconds
 
   --parallel-downloads PARALLEL_DOWNLOADS   amount of parallel downloads for media items if
                                             enabled flag --media-only (4 by default)
 
 
 positional arguments:
-  PROVIDER                                  skraper provider, options: facebook, instagram,
-                                            twitter, youtube, tiktok, telegram, twitch, reddit,
-                                            9gag, pinterest, flickr, tumblr, ifunny, vk, pikabu,
-                                            vimeo, odnoklassniki, coub
-
-  PATH                                      path to user/community/channel/topic/trend
+  TARGET                                    TARGET is either a full URL (https://...) or a
+                                            provider name followed by a second positional PATH to
+                                            user/community/channel/topic/trend; providers:
+                                            facebook, instagram, twitter, youtube, tiktok,
+                                            telegram, twitch, reddit, 9gag, pinterest, flickr,
+                                            tumblr, ifunny, vk, pikabu, vimeo, odnoklassniki,
+                                            coub, bluesky, hackernews, substack, habr, dzen,
+                                            rutube, linkedin, soundcloud, weibo, threads,
+                                            mastodon, rss
 ```
+
+Exit codes: `0` success, `1` runtime failure, `2` invalid arguments.
 
 Examples:
 
 ```bash
-./skraper 9gag /hot 
-./skraper reddit /r/memes -n 5 -t csv -o ./reddit/posts
-./skraper instagram /explore/tags/memes -t json
+./skraper https://9gag.com/hot
+./skraper telegram /durov -n 5 -t csv -o ./telegram/posts
 ./skraper flickr /photos/harrythehawk -t yaml
 ./skraper pinterest /levato/meme -t xml
 ./skraper youtube /user/JetBrainsTV/videos --media-only -n 2
+./skraper https://bsky.app/profile/bsky.app --info -t json --stdout
+./skraper https://t.me/durov --since 2026-12-01 -t json --stdout | jq .
+./skraper --proxy http://user:pass@host:port --timeout 20 reddit /r/memes
 ```
 
-# Kotlin Library
+# Kotlin library
+
+Requires Java 17+.
 
 ## Distribution
 
@@ -154,84 +209,32 @@ implementation("ru.sokomishalov.skraper:skrapers:x.y.z")
 
 ## Usage
 
-### Instantiate specific scraper
+### Url-first api
 
-As mentioned before, the provider implementation list is:
-
-- [FacebookSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/facebook/FacebookSkraper.kt)
-- [InstagramSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/instagram/InstagramSkraper.kt)
-- [TwitterSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/twitter/TwitterSkraper.kt)
-- [YoutubeSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/youtube/YoutubeSkraper.kt)
-- [TikTokSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/tiktok/TikTokSkraper.kt)
-- [TelegramSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/telegram/TelegramSkraper.kt)
-- [TwitchSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/twitch/TwitchSkraper.kt)
-- [RedditSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/reddit/RedditSkraper.kt)
-- [NinegagSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/ninegag/NinegagSkraper.kt)
-- [PinterestSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/pinterest/PinterestSkraper.kt)
-- [FlickrSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/flickr/FlickrSkraper.kt)
-- [TumblrSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/tumblr/TumblrSkraper.kt)
-- [VimeoSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/vimeo/VimeoSkraper.kt)
-- [IFunnySkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/ifunny/IFunnySkraper.kt)
-- [CoubSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/coub/CoubSkraper.kt)
-- [VkSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/vk/VkSkraper.kt)
-- [OdnoklassnikiSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/odnoklassniki/OdnoklassnikiSkraper.kt)
-- [PikabuSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/pikabu/PikabuSkraper.kt)
-- [BlueskySkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/bluesky/BlueskySkraper.kt)
-- [HackerNewsSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/hackernews/HackerNewsSkraper.kt)
-- [SubstackSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/substack/SubstackSkraper.kt)
-- [RutubeSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rutube/RutubeSkraper.kt)
-- [SoundCloudSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/soundcloud/SoundCloudSkraper.kt)
-- [MastodonSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/mastodon/MastodonSkraper.kt)
-- [LinkedinSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/linkedin/LinkedinSkraper.kt)
-- [WeiboSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/weibo/WeiboSkraper.kt)
-- [ThreadsSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/threads/ThreadsSkraper.kt)
-- [HabrSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/habr/HabrSkraper.kt)
-- [DzenSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/dzen/DzenSkraper.kt)
-- [RssSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rss/RssSkraper.kt)
-
-After that usage as simple as is:
+The [Skrapers](skrapers/src/main/kotlin/ru/sokomishalov/skraper/Skrapers.kt) singleton aggregates all providers and
+picks the right one by url:
 
 ```kotlin
-val skraper = InstagramSkraper(client = OkHttpSkraperClient())
+suspend fun main() {
+    val posts = Skrapers.getPosts(url = "https://bsky.app/profile/bsky.app").take(2).toList()
+    val info = Skrapers.getPageInfo(url = "https://t.me/durov")
+    val skraper = Skrapers.findSuitable("https://news.ycombinator.com/") // Skraper? (null for unknown urls)
+    println(Skrapers.available().size) // all providers
+}
 ```
 
-**Important moment:** it is highly recommended to not
-use [DefaultBlockingSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/jdk/DefaultBlockingSkraperClient.kt)
-. There are some more efficient, non-blocking and resource-friendly implementations
-for [SkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/SkraperClient.kt). To use them you just have to put
-required dependencies in the classpath.
+- `getPosts(url): Flow<Post>`: empty flow when no provider supports the url
+- `getPageInfo(url): PageInfo?`: null when no provider supports the url
+- `resolve(media): Media`: media page url to a direct media url, see [below](#resolve-media)
+- `download(media, destDir, filename, headers): File`: see [below](#download-media)
+- `findSuitable(url): Skraper?` and `available(): List<Skraper>`
+- `configure(config, retries)`: client settings, see [below](#http-clients)
 
-Current http-client implementation list:
+### Specific scrapers
 
-- [DefaultBlockingClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/jdk/DefaultBlockingSkraperClient.kt):
-  simple java.net.* blocking api implementation
-- [OkHttpSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/okhttp/OkHttpSkraperClient.kt): [okhttp3](https://mvnrepository.com/artifact/com.squareup.okhttp3/okhttp)
-  implementation
-- [SpringReactiveSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/spring/SpringReactiveSkraperClient.kt): [spring-webflux client](https://mvnrepository.com/artifact/org.springframework/spring-webflux)
-  implementation
-- [KtorSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/ktor/KtorSkraperClient.kt): [ktor-client-jvm](https://mvnrepository.com/artifact/io.ktor/ktor-client-core-jvm)
-  implementation
-
-If no client is passed explicitly, [Skrapers](skrapers/src/main/kotlin/ru/sokomishalov/skraper/Skrapers.kt) singleton
-detects the most suitable implementation by classpath automatically.
-
-Each client implementation accepts a pre-configured underlying http client, which is the right place to set up a proxy.
-As mentioned [above](#a-note-on-proxies), a decent proxy (e.g. [mobileproxy.space](https://mobileproxy.space/?p=269737))
-makes scraping a lot more reliable:
-
-```kotlin
-val skraperClient = OkHttpSkraperClient(
-    client = OkHttpClient.Builder()
-        .proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("proxy.mobileproxy.space", 8080)))
-        .build()
-)
-Skrapers.client = skraperClient
-```
-
-### Available methods
-
-Each scraper is a class which implements [Skraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/Skraper.kt)
-interface:
+Each provider is a class which implements the [Skraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/Skraper.kt)
+interface (`TelegramSkraper`, `BlueskySkraper`, `HackerNewsSkraper`, `NinegagSkraper`, `RutubeSkraper`, ... in
+[provider](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider)), paths are relative to the site:
 
 ```kotlin
 interface Skraper {
@@ -243,166 +246,300 @@ interface Skraper {
 }
 ```
 
-Also, there are some provider-specific kotlin extensions for implementations. You can find them out at the provider
-implementation package.
+Providers whose targets are arbitrary urls (RSS, Mastodon, Substack, Hacker News) also implement `UrlSkraper`
+(`getPostsByUrl`, `getPageInfoByUrl`).
 
-### Usage from plain Java
-There is an out-of-box java interop utility class `ru.sokomishalov.skraper.util.JavaInterop`:
-```java
-class Example {
-    public static void main(String[] args) {
-      Skraper skraper = new InstagramSkraper();
-      List<Post> posts = JavaInterop.limitedFlow(skraper.getPosts("/memes.video"), 10);
-      PageInfo info = JavaInterop.callBlocking(cont -> skraper.getPageInfo("/memes.video", cont));
-    }
-}
-```
-
-### Scrape user/community/channel/topic/trend posts
-
-To scrape the latest posts for specific user, channel or trend use skraper like that:
+Providers also have kotlin extensions with friendlier names, they live next to the provider:
 
 ```kotlin
 suspend fun main() {
-    val skraper = FacebookSkraper()
-    val posts = skraper.getUserPosts(username = "memes").take(2).toList() // extension for getPosts()
-    // or 
-    val postsDetected = Skrapers.getPosts(url = "https://facebook.com/memes") // aggregating singleton
-    println(JsonMapper().writerWithDefaultPrettyPrinter().writeValueAsString(posts))
+    val telegram = TelegramSkraper()
+    val posts = telegram.getChannelPosts(channel = "durov").take(2).toList() // extension for getPosts()
+    val info = BlueskySkraper().getUserInfo(handle = "bsky.app")             // extension for getPageInfo()
+    val top = HackerNewsSkraper().getTopPosts().take(5).toList()
 }
 ```
 
-Received data structure is similar to each other provider's. Output data example:
+### Data model
+
+See [model](skrapers/src/main/kotlin/ru/sokomishalov/skraper/model).
+
+- `Post(id, text, publishedAt: Instant?, statistics: PostStatistics, media: List<Media>, url, author: Author?)`;
+  `PostStatistics(likes, reposts, comments, views)`
+- `Author(nick, name, url, avatar: Image?)`
+- `PageInfo(nick, name, description, statistics: PageStatistics?, avatar, cover, url)`;
+  `PageStatistics(posts, followers, following)`
+- `Media` is a sealed class: `Image(url, aspectRatio)`, `Video(url, aspectRatio, thumbnail, duration)`,
+  `Audio(url, duration)`, `UnknownMedia(url)`
+
+Fields which a source does not provide are `null`.
+
+### Scrape posts
+
+```kotlin
+suspend fun main() {
+    val posts = Skrapers.getPosts(url = "https://bsky.app/profile/bsky.app").take(2).toList()
+    println(JsonMapper().registerModule(JavaTimeModule()).writerWithDefaultPrettyPrinter().writeValueAsString(posts))
+}
+```
+
+Received data structure is the same for every provider. Output data example (`./skraper https://bsky.app/profile/bsky.app -n 2 -t json --stdout`, the second of two posts):
 
 ```json5
 [
   {
-    "id": "5029851093699104",
-    "text": "gotta love em!",
-    "publishedAt": 1580744400000,
+    "id": "3n46ds64z7k2a",
+    "text": "First Bluesky user to appear on THE FALL AND RISE OF REGGIE DINKINS",
+    "publishedAt": "2026-12-08T17:11:52.014Z",
     "statistics": {
-      "likes": 79,
-      "comments": 3
+      "likes": 1180,
+      "reposts": 75,
+      "comments": 24,
+      "views": null
     },
-    "media": [
-      {
-        "url": "https://facebook.com/memes/posts/5029851093699104?__xts__%5B0%5D=68.ARA2yRI2YnlXQRKX7Pdphh8ztgvnP11aYE_bZFPNmqLpJZLhwJaG24gDPUTiKDLv-J_E09u2vLjCXalpmEuGSmVR0BkVtcng_i6QV8x5e-aZUv0Mkn1wwKLlhp5NNH6zQWKlqDqRjZrwvcKeUi0unzzulRCHRvDIrbz2leM6PLescFySwMYbMmKFc7ctqaC_F7nJ09Ya0lz9Pqaq_Rh6UsNKom6fqdgHAuoHV894a3QRuyY0BC6fQuXZLOLbRIfEVK3cF9Z5UQiXUYruCySF-WpQEV0k72x6DIjT6B3iovYFnBGHaji9VAx2PByZ-MDs33D1Hz96Mk-O1Pj7zBwO6FvXGhkUJgepiwUOVd0q-pV83rS5EhjtPFDylNoNO2xkDUSIi483p49vumVPWtmab8LX1V6w2anf55kh6pedCXcH3D8rBjz8DaTBnv995u9kk5im-1-HdAGQHyKrCZpaA0QyC-I4oGsCoIJGck3RO8u_SoHcfe2tKjTgPe6j9p1D&__tn__=-R",
-        "aspectRatio": 0.864,
-        "duration": 10860.000000000
+    "media": [],
+    "url": "https://bsky.app/profile/bsky.app/post/3n46ds64z7k2a",
+    "author": {
+      "nick": "bsky.app",
+      "name": "Bluesky",
+      "url": "https://bsky.app/profile/bsky.app",
+      "avatar": {
+        "type": "image",
+        "url": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+        "aspectRatio": null
       }
-    ]
-  },
-  {
-    "id": "4990218157662398",
-    "text": "Interesting",
-    "publishedAt": 1580742000000,
-    "statistics": {
-      "likes": 3092,
-      "comments": 514
-    },
-    "media": [
-      {
-        "url": "https://scontent.fhrk1-1.fna.fbcdn.net/v/t1.0-0/p526x296/52333452_10157743612509879_529328953723191296_n.png?_nc_cat=1&_nc_ohc=oNMb8_mCbD8AX-w9zeY&_nc_ht=scontent.fhrk1-1.fna&oh=ca8a719518ecfb1a24f871282b860124&oe=5E910D0C",
-        "aspectRatio": 0.8960573476702509
-      }
-    ]
+    }
   }
 ]
 ```
 
-You can see the full model structure for posts and others [here](skrapers/src/main/kotlin/ru/sokomishalov/skraper/model)
-
-### Scrape user/community/channel/topic/trend info
-
-It is possible to scrape user/channel/trend info for some purposes:
-
-```kotlin
-suspend fun main() {
-    val skraper = TwitterSkraper()
-    val pageInfo = skraper.getUserInfo(username = "memes") // extension for `getPageInfo()`
-    // or 
-    val pageInfoDetected = Skrapers.getPageInfo(url = "https://twitter.com/memes") // aggregating singleton
-    println(JsonMapper().writerWithDefaultPrettyPrinter().writeValueAsString(pageInfo))
-}
-```
-
-Output:
+A post with media looks like this (`./skraper https://9gag.com/hot -n 1 -t json --stdout`):
 
 ```json5
 {
-  "nick": "memes",
-  "name": "Memes.com",
-  "description": "http://memes.com is your number one website for the funniest content on the web. You will find funny pictures, funny memes and much more.",
+  "id": "aXLbwKD",
+  "text": "Dirty old trick",
+  "publishedAt": "2026-12-11T16:58:45Z",
+  "statistics": { "likes": 177, "reposts": null, "comments": 88, "views": null },
+  "media": [
+    {
+      "type": "video",
+      "url": "https://img-9gag-fun.9cache.com/photo/aXLbwKD_460sv.mp4",
+      "aspectRatio": 0.46938775510204084,
+      "thumbnail": null,
+      "duration": 54.000000000
+    }
+  ],
+  "url": "http://9gag.com/gag/aXLbwKD",
+  "author": null
+}
+```
+
+### Scrape page info
+
+```kotlin
+suspend fun main() {
+    val info = Skrapers.getPageInfo(url = "https://bsky.app/profile/bsky.app")
+    // or BlueskySkraper().getUserInfo(handle = "bsky.app")
+    println(JsonMapper().writerWithDefaultPrettyPrinter().writeValueAsString(info))
+}
+```
+
+Output (`./skraper https://bsky.app/profile/bsky.app --info -t json --stdout`):
+
+```json5
+{
+  "nick": "bsky.app",
+  "name": "Bluesky",
+  "description": "official Bluesky account (check username)\n\nBugs, feature requests, feedback: support@bsky.app",
   "statistics": {
-    "posts": 10848,
-    "followers": 154718
+    "posts": 936,
+    "followers": 36126351,
+    "following": 60
   },
   "avatar": {
-    "url": "https://pbs.twimg.com/profile_images/824808708332941313/mJ4xM6PH_normal.jpg"
+    "type": "image",
+    "url": "https://cdn.bsky.app/img/avatar/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreihwihm6kpd6zuwhhlro75p5qks5qtrcu55jp3gddbfjsieiv7wuka",
+    "aspectRatio": null
   },
   "cover": {
-    "url": "https://abs.twimg.com/images/themes/theme1/bg.png"
-  }
+    "type": "image",
+    "url": "https://cdn.bsky.app/img/banner/plain/did:plc:z72i7hdynmk6r22z27h6tvur/bafkreichzyovokfzmymz36p5jibbjrhsur6n7hjnzxrpbt5jaydp2szvna",
+    "aspectRatio": null
+  },
+  "url": "https://bsky.app/profile/bsky.app"
 }
 ```
 
-### Resolve provider relative url
+### Resolve media
 
-Sometimes you need to know direct media link:
+Sometimes a post only links a media page and you need the direct media link:
 
 ```kotlin
 suspend fun main() {
-    val skraper = InstagramSkraper()
-    val info = skraper.resolve(Video(url = "https://www.instagram.com/p/B-flad2F5o7/"))
-    val serializer = JsonMapper().writerWithDefaultPrettyPrinter()
-    println(serializer.writeValueAsString(info))
-}
-```
-
-Output:
-
-```json5
-{
-  "url": "https://scontent-amt2-1.cdninstagram.com/v/t50.2886-16/91508191_213297693225472_2759719910220905597_n.mp4?_nc_ht=scontent-amt2-1.cdninstagram.com&_nc_cat=104&_nc_ohc=27bC52qar_oAX-7J2Zh&oe=5EC0BC52&oh=0aafee2860c540452b76e7b8e336147d",
-  "aspectRatio": 0.8010012515644556,
-  "thumbnail": {
-    "url": "https://scontent-amt2-1.cdninstagram.com/v/t51.2885-15/e35/91435498_533808773845524_5302421141680378393_n.jpg?_nc_ht=scontent-amt2-1.cdninstagram.com&_nc_cat=100&_nc_ohc=8gPAcByc6YAAX_kDBWm&oh=5edf6b9d90d606f9c0e055b7dbcbfa45&oe=5EC0DDE8",
-    "aspectRatio": 0.8010012515644556
-  }
-}
-```
-
-### Download media
-
-There is "static" method which allows to download any media from all known implemented sources:
-
-```kotlin
-suspend fun main() {
-    val tmpDir = Files.createTempDirectory("skraper").toFile()
-
-    val testVideo = Skrapers.download(
-        media = Video("https://youtu.be/fjUO7xaUHJQ"),
-        destDir = tmpDir,
-        filename = "Gandalf"
-    )
-
-    val testImage = Skrapers.download(
-        media = Image("https://www.pinterest.ru/pin/89509111320495523/"),
-        destDir = tmpDir,
-        filename = "Do_no_harm"
-    )
-
-    println(testVideo)
-    println(testImage)
+    val resolved = Skrapers.resolve(Video(url = "https://9gag.com/gag/aXLbwKD"))
+    println(resolved)
 }
 ```
 
 Output:
 
 ```log
-/var/folders/sf/hm2h5chx5fl4f70bj77xccsc0000gp/T/skraper8377953374796527777/Gandalf.mp4
-/var/folders/sf/hm2h5chx5fl4f70bj77xccsc0000gp/T/skraper8377953374796527777/Do_no_harm.jpg
+Video(url=https://img-9gag-fun.9cache.com/photo/aXLbwKD_460sv.mp4, aspectRatio=0.46938775510204084, thumbnail=null, duration=PT54S)
 ```
+
+An already direct url (one with a file extension) and a url which no provider can resolve are returned unchanged.
+
+### Download media
+
+`Skrapers.download` downloads any media from all implemented sources (resolving it first):
+
+```kotlin
+suspend fun main() {
+    val tmpDir = Files.createTempDirectory("skraper").toFile()
+    val post = Skrapers.getPosts("https://9gag.com/hot").first()
+
+    val file = Skrapers.download(
+        media = post.media.first(),
+        destDir = tmpDir,
+        filename = "meme",
+        headers = mapOf("Referer" to "https://9gag.com/") // optional extra request headers
+    )
+
+    println(file)
+}
+```
+
+Output:
+
+```log
+/var/folders/sf/hm2h5chx5fl4f70bj77xccsc0000gp/T/skraper8377953374796527777/meme.mp4
+```
+
+- The file is always created directly in `destDir` (created if missing). `filename` is sanitized: characters other than
+  letters, digits and `._-` become `_`, the name is capped at 200 UTF-8 bytes. The extension comes from the media url
+  when it is 1-8 letters/digits, otherwise a default per type is used (`png`, `mp4`, `mp3`, `bin`).
+- `headers` (e.g. `User-Agent`, `Referer`) are sent with the media request; ffmpeg gets them too.
+- HLS (`m3u8`, e.g. Rutube or Bluesky videos) and `webm` media are converted to mp4 with `ffmpeg`, which has to be on `PATH`.
+- It throws `IOException` on a failed request (`HttpStatusException` for a non-2xx response), when the response is an
+  HTML page instead of media, on a non-zero ffmpeg exit (the partial file is removed), for HLS/webm over a SOCKS
+  proxy (ffmpeg can't use it) and when the target would end up outside `destDir` (e.g. a symlink).
+
+### HTTP clients
+
+Pluggable [SkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/SkraperClient.kt) implementations:
+
+- [JdkSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/jdk/JdkSkraperClient.kt): simple
+  java.net.* blocking implementation, the fallback when nothing else is on the classpath
+  (`DefaultBlockingSkraperClient` is its instance with the default config)
+- [OkHttpSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/okhttp/OkHttpSkraperClient.kt): [okhttp3](https://mvnrepository.com/artifact/com.squareup.okhttp3/okhttp-jvm)
+  implementation (artifact `okhttp-jvm`; Android users: `okhttp` / `okhttp-android`)
+- [SpringReactiveSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/spring/SpringReactiveSkraperClient.kt): [spring-webflux client](https://mvnrepository.com/artifact/org.springframework/spring-webflux)
+  implementation
+- [KtorSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/ktor/KtorSkraperClient.kt): [ktor-client-jvm](https://mvnrepository.com/artifact/io.ktor/ktor-client-core-jvm)
+  implementation
+
+The `Skrapers` singleton detects the client by classpath: put the dependencies of the one you want on the classpath
+(a `SkraperClient` registered through `ServiceLoader` wins, then Ktor, OkHttp, Spring WebClient, JDK). The JDK client
+blocks threads, so prefer one of the others.
+
+Settings (proxy, timeouts, redirects) and retries are applied to all providers at once:
+
+```kotlin
+Skrapers.configure(
+    config = SkraperClientConfig(
+        proxy = ProxyConfig.parse("http://user:pass@host:port"),
+        connectTimeout = Duration.ofSeconds(10),
+        readTimeout = Duration.ofSeconds(30),
+        followRedirects = true
+    ),
+    retries = 3 // max attempts per request, 1 = no retries
+)
+```
+
+The client is wrapped in `RetryingSkraperClient`: it retries IO errors and 429/500/502/503/504 responses with
+exponential backoff, a numeric `Retry-After` header wins (both are capped at 30 s). Proxy support differs between
+clients, see [a note on proxies](#a-note-on-proxies).
+
+To use a client you configured yourself, pass it to a provider or replace the singleton's client (providers created
+before that keep the old one, so reassign `Skrapers.providers` or use `configure` instead):
+
+```kotlin
+val client = OkHttpSkraperClient(client = OkHttpClient.Builder().build())
+val telegram = TelegramSkraper(client = client)
+Skrapers.client = client
+```
+
+### Usage from plain Java
+
+There is an out-of-box java interop utility class `ru.sokomishalov.skraper.util.JavaInterop`:
+
+```java
+class Example {
+    public static void main(String[] args) {
+        Skraper skraper = new TelegramSkraper();
+        List<Post> posts = JavaInterop.limitedFlow(skraper.getPosts("/durov"), 10);
+        PageInfo info = JavaInterop.callBlocking(cont -> skraper.getPageInfo("/durov", cont));
+    }
+}
+```
+
+# A note on proxies
+
+Most social networks and content platforms are quite aggressive towards scraping: they rate-limit, captcha-wall and
+ban IP addresses which produce suspicious traffic. A high-quality proxy (especially a mobile one — platforms are very
+reluctant to ban mobile carrier IP ranges since thousands of real users share the same address) is essential for any
+serious scraping workload, otherwise sooner or later your requests will start failing.
+
+I highly recommend these providers, they work great in tandem with skraper:
+
+- [mobileproxy.space](https://mobileproxy.space/?p=269737) — reliable mobile proxies with rotating IPs, wide geo
+  coverage and a convenient API
+- [proxys.io](https://proxys.io/?refid=461044) — affordable private IPv4/IPv6 and mobile proxies in many countries
+
+Configure a proxy once for all providers and clients (the client is rebuilt with retries, 3 by default):
+
+```kotlin
+import ru.sokomishalov.skraper.Skrapers
+import ru.sokomishalov.skraper.client.ProxyConfig
+import ru.sokomishalov.skraper.client.SkraperClientConfig
+
+Skrapers.configure(
+    config = SkraperClientConfig(proxy = ProxyConfig.parse("http://user:pass@host:port")),
+    retries = 3
+)
+```
+
+Or from the cli: `./skraper --proxy http://user:pass@host:port reddit /r/memes`.
+
+Proxy support by client:
+
+- `JdkSkraperClient` (the JDK fallback; `DefaultBlockingSkraperClient` is its no-proxy default instance): HTTP with
+  authorization (Basic over HTTPS tunnelling requires `-Djdk.http.auth.tunneling.disabledSchemes=`), SOCKS without
+  credentials (an authenticated SOCKS proxy is refused with `UnsupportedOperationException`)
+- `OkHttpSkraperClient`: HTTP(S) with authorization, SOCKS without credentials (an authenticated SOCKS proxy is refused)
+- `SpringReactiveSkraperClient`: HTTP(S) with authorization, no SOCKS; requires `spring-context` on the classpath (Spring 6.1+)
+- `KtorSkraperClient`: unauthenticated HTTP proxies only, use OkHttp for anything else
+
+An `https://` proxy url is an alias of `http://`: the proxy itself is an HTTP CONNECT proxy reached in plain text
+(https targets are still tunnelled end-to-end, but the proxy credentials are not encrypted on the way to the proxy).
+
+ffmpeg downloads (HLS/webm) use HTTP proxies too (the built-in runner passes the proxy in the `http_proxy` environment
+variable, so credentials don't show up in the process list). With a SOCKS proxy they fail with an `IOException`
+instead of connecting directly, because ffmpeg can't use SOCKS for them.
+
+# Bugs
+
+Unfortunately, each web-site is subject to change without any notice, so the tool may work incorrectly because of that.
+If that happens, please let me know via an issue. The nightly providers report in GitHub Actions shows which providers
+work right now.
+
+# Development
+
+Build with tests: `./mvnw clean verify`. The default test run is offline: parser tests on fixtures, clients, cli and
+mcp. Live provider tests hit the real sites, they are tagged `live` and run with `./mvnw test -pl skrapers -Plive`.
+In CI the live tests never fail a pull request: they post a per-provider status table as a PR comment and run nightly
+on master. Provider and parser conventions are described in [CLAUDE.md](CLAUDE.md).
 
 # Telegram bot
 
