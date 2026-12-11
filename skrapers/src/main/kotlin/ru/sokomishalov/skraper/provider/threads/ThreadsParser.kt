@@ -47,13 +47,14 @@ internal object ThreadsParser {
     data class FeedPage(val posts: List<Post>, val nextCursor: String?)
 
     private val LSD_REGEX = Regex(""""LSD",\[],\{"token":"([^"]+)"""")
-    private val PROPS_REGEX = Regex(""""props":\{([^{}]*)}""")
+    private const val SELF_PROFILE_MARKER = "\"is_self_profile\""
+    private const val USER_ID_WINDOW = 1000
     private val USER_ID_REGEX = Regex(""""user_id":"(\d+)"""")
     private val BUNDLE_REGEX = Regex("""https:(?:\\*/){2}static\.cdninstagram\.com(?:\\*/[\w.\-]+)+?\.js""")
     private val RELAY_PROVIDER_REGEX = Regex(""""Barcelona(\w+)\.relayprovider"""")
     private val TITLE_REGEX = Regex("""^(.*?)\s*\(@([^)\s]+)\)""")
-    private val FOLLOWERS_REGEX = Regex("""([\d.,]+\s*[KMB]?)\s+Followers""", RegexOption.IGNORE_CASE)
-    private val THREADS_COUNT_REGEX = Regex("""([\d.,]+\s*[KMB]?)\s+Threads""", RegexOption.IGNORE_CASE)
+    private val FOLLOWERS_REGEX = Regex("""([\d.,]+\s*[KMB]?)\s+Followers?""", RegexOption.IGNORE_CASE)
+    private val THREADS_COUNT_REGEX = Regex("""([\d.,]+\s*[KMB]?)\s+Threads?""", RegexOption.IGNORE_CASE)
     private val BIO_SUFFIX_REGEX = Regex("""\s*See the latest conversations with @\S+$""")
     private const val SEPARATOR = "•"
 
@@ -67,12 +68,18 @@ internal object ThreadsParser {
 
     fun parseLsd(html: String): String? = LSD_REGEX.find(html)?.groupValues?.get(1)
 
-    /** The numeric Threads user id from the profile route props (rendered only for navigation requests). */
+    /**
+     * The numeric Threads user id from the profile route props (rendered only for navigation requests):
+     * the `"user_id"` nearest to the first `"is_self_profile"` prop, within [USER_ID_WINDOW] chars either side.
+     */
     fun parseUserId(html: String): String? {
-        return PROPS_REGEX.findAll(html)
-            .map { it.groupValues[1] }
-            .firstOrNull { "\"is_self_profile\"" in it }
-            ?.let { USER_ID_REGEX.find(it)?.groupValues?.get(1) }
+        val marker = html.indexOf(SELF_PROFILE_MARKER).takeIf { it >= 0 } ?: return null
+        val from = maxOf(0, marker - USER_ID_WINDOW)
+        val window = html.substring(from, minOf(html.length, marker + SELF_PROFILE_MARKER.length + USER_ID_WINDOW))
+        return USER_ID_REGEX.findAll(window)
+            .minByOrNull { kotlin.math.abs(from + it.range.first - marker) }
+            ?.groupValues
+            ?.get(1)
     }
 
     /** Distinct `static.cdninstagram.com/rsrc.php/…js` urls in page order, whatever JSON escaping they carry in the shell. */

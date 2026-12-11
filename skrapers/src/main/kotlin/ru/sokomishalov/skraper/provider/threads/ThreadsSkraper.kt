@@ -15,6 +15,7 @@
  */
 package ru.sokomishalov.skraper.provider.threads
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import ru.sokomishalov.skraper.Skraper
@@ -23,7 +24,6 @@ import ru.sokomishalov.skraper.client.HttpMethodType.POST
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.internal.cache.ExpiringCache
-import ru.sokomishalov.skraper.internal.cache.withRetryOnStale
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
 import ru.sokomishalov.skraper.internal.net.host
@@ -38,11 +38,12 @@ import java.time.Duration
  * Threads (threads.com, formerly threads.net) profiles, anonymously.
  *
  * Paths are profile paths: `/@zuck` (or a full `https://www.threads.com/@zuck` url via [Skrapers]). The numeric user id is read
- * from the profile page itself, so no id has to be supplied.
+ * from the profile page itself, so no id has to be supplied. Only the first path segment counts: a post url such as
+ * `/@zuck/post/<code>` yields the whole profile feed of `@zuck`, not that single post.
  *
  * Posts come from the web app's GraphQL endpoint. Its moving parts (LSD token, the operation's doc id and the relay-provider
- * flags its query requires) are discovered from the profile page and its JS bundles, cached for an hour and rediscovered once
- * when Threads rejects them.
+ * flags its query requires) are discovered from the profile page and its JS bundles (the last [MAX_SCANNED_BUNDLES] only),
+ * cached for an hour and rediscovered once when Threads rejects a request made with them. A failed discovery is not retried.
  */
 open class ThreadsSkraper @JvmOverloads constructor(
     override val client: SkraperClient = Skrapers.client
@@ -54,7 +55,11 @@ open class ThreadsSkraper @JvmOverloads constructor(
 
     override fun getPosts(path: String): Flow<Post> = flow {
         val shell = fetchShell(path) ?: return@flow
-        val userId = ThreadsParser.parseUserId(shell) ?: return@flow
+        val userId = ThreadsParser.parseUserId(shell) ?: run {
+            // unknown users are redirected to the login page (no profile Open Graph): no posts; a real profile without the id is a layout change
+            if (ThreadsParser.parsePageInfo(shell) == null) return@flow
+            error("Threads profile page of ${ThreadsParser.profileUrl(path)} has no user id: the page layout has probably changed")
+        }
         var cursor: String? = null
         val seenCursors = mutableSetOf<String>()
         do {
@@ -83,19 +88,33 @@ open class ThreadsSkraper @JvmOverloads constructor(
     }
 
     /**
-     * One page of the profile feed. A GraphQL error (stale doc id, `missing_required_variable_value` after a flag-list change,
+     * One page of the profile feed. A failed request (stale doc id, `missing_required_variable_value` after a flag-list change,
      * rejected token) drops the cached session, rediscovers it from [shell]'s bundles and repeats the request once.
+     * A failed discovery ([DiscoveryException]) propagates at once: rescanning the same bundles would not find more.
      */
     private suspend fun fetchFeedPage(shell: String, userId: String, cursor: String?): ThreadsParser.FeedPage {
-        return sessions.withRetryOnStale(FEED_OPERATION, { discoverSession(shell) }) { session ->
-            val body = graphql(session, variables(session, userId, cursor))
-            ThreadsParser.parseFeed(body) ?: error(
-                "Threads $FEED_OPERATION failed: " + ThreadsParser.parseErrors(body).ifEmpty { listOf(body.take(200)) }.joinToString("; ")
-            )
+        val loader: suspend () -> Session = { discoverSession(shell) }
+        val request: suspend (Session) -> ThreadsParser.FeedPage = { session -> requestFeedPage(session, userId, cursor) }
+        val session = sessions.getOrPut(FEED_OPERATION, loader)
+        return try {
+            request(session)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            sessions.invalidate(FEED_OPERATION)
+            request(sessions.getOrPut(FEED_OPERATION, loader))
         }
     }
 
-    private suspend fun graphql(session: Session, variables: Map<String, Any?>): String {
+    private suspend fun requestFeedPage(session: Session, userId: String, cursor: String?): ThreadsParser.FeedPage {
+        val (status, body) = graphql(session, variables(session, userId, cursor))
+        return ThreadsParser.parseFeed(body) ?: error(
+            "Threads $FEED_OPERATION failed (HTTP $status): " + ThreadsParser.parseErrors(body).ifEmpty { listOf(body.take(200)) }.joinToString("; ")
+        )
+    }
+
+    /** Status and body of a GraphQL POST. */
+    private suspend fun graphql(session: Session, variables: Map<String, Any?>): Pair<Int, String> {
         val form = mapOf(
             "lsd" to session.lsd,
             "doc_id" to session.docId,
@@ -117,7 +136,7 @@ open class ThreadsSkraper @JvmOverloads constructor(
                 body = form.toByteArray(Charsets.UTF_8),
             )
         )
-        return response.body?.toString(Charsets.UTF_8).orEmpty()
+        return response.status to response.body?.toString(Charsets.UTF_8).orEmpty()
     }
 
     private fun variables(session: Session, userId: String, cursor: String?): Map<String, Any?> {
@@ -133,12 +152,13 @@ open class ThreadsSkraper @JvmOverloads constructor(
     }
 
     /**
-     * LSD token from the shell; doc id and required flags from the first bundle (scanning from the end: the route bundles that hold
-     * the profile queries come last) defining the operation. Flags the bundle names but the seed doesn't know are sent as `false`.
+     * LSD token from the shell; doc id and required flags from the first bundle defining the operation, scanning at most the last
+     * [MAX_SCANNED_BUNDLES] bundles from the end (the route bundles that hold the profile queries come last).
+     * Flags the bundle names but the seed doesn't know are sent as `false`.
      */
     private suspend fun discoverSession(shell: String): Session {
-        val lsd = ThreadsParser.parseLsd(shell) ?: error("Threads LSD token was not found in the profile page")
-        for (bundle in ThreadsParser.parseBundleUrls(shell).asReversed()) {
+        val lsd = ThreadsParser.parseLsd(shell) ?: throw DiscoveryException("Threads LSD token was not found in the profile page")
+        for (bundle in ThreadsParser.parseBundleUrls(shell).takeLast(MAX_SCANNED_BUNDLES).asReversed()) {
             val js = client.request(HttpRequest(url = bundle)).body?.toString(Charsets.UTF_8) ?: continue
             val operation = ThreadsParser.parseOperation(js, FEED_OPERATION) ?: continue
             val flags = LinkedHashMap(SEED_FLAGS)
@@ -146,8 +166,11 @@ open class ThreadsSkraper @JvmOverloads constructor(
             flags[LOGGED_IN_FLAG] = false
             return Session(lsd = lsd, docId = operation.docId, flags = flags)
         }
-        error("Threads $FEED_OPERATION was not found in the web app bundles")
+        throw DiscoveryException("Threads $FEED_OPERATION was not found in the last $MAX_SCANNED_BUNDLES web app bundles")
     }
+
+    /** Session discovery failed: not a stale session, so it is not retried. */
+    private class DiscoveryException(message: String) : IllegalStateException(message)
 
     companion object {
         private const val GRAPHQL_URL = "${ThreadsParser.WEB_URL}/api/graphql"
@@ -155,6 +178,7 @@ open class ThreadsSkraper @JvmOverloads constructor(
         private const val FEED_OPERATION = "BarcelonaProfileThreadsTabRefetchableDirectQuery"
         private const val LOGGED_IN_FLAG = "IsLoggedIn"
         private const val PAGE_SIZE = 10
+        private const val MAX_SCANNED_BUNDLES = 100
         private val SESSION_TTL: Duration = Duration.ofHours(1)
 
         private val SHELL_HEADERS = DEFAULT_HEADERS + mapOf(

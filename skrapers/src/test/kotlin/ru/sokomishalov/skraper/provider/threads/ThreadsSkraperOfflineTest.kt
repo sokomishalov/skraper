@@ -44,7 +44,12 @@ class ThreadsSkraperOfflineTest {
      * Serves the profile shell, its bundles (the op bundle's body changes per discovery, see [opBundles]) and a graphql endpoint that
      * only answers [docId] with every flag of [requiredFlags]; the first feed page links to an empty second one.
      */
-    private class FakeClient(private val opBundles: List<String>, private val docId: String, private val requiredFlags: Set<String>) : SkraperClient {
+    private class FakeClient(
+        private val opBundles: List<String>,
+        private val docId: String,
+        private val requiredFlags: Set<String>,
+        private val shell: String = fixture("threads/zuck-shell.html"),
+    ) : SkraperClient {
         val requests = mutableListOf<HttpRequest>()
         var discoveries = 0
             private set
@@ -55,7 +60,7 @@ class ThreadsSkraperOfflineTest {
             requests += request
             val url = request.url
             return when {
-                url == "https://www.threads.com/@zuck" -> ok(fixture("threads/zuck-shell.html"))
+                url == "https://www.threads.com/@zuck" -> ok(shell)
                 url.contains("/idRgniQpNIoGCCFz6GZw") -> ok(opBundles[minOf(discoveries++, opBundles.size - 1)])
                 url.startsWith("https://static.cdninstagram.com/rsrc.php/") -> ok("/*FB_PKG_DELIM*/")
                 url == "https://www.threads.com/api/graphql" && request.method == POST -> graphql(form(request))
@@ -64,7 +69,7 @@ class ThreadsSkraperOfflineTest {
         }
 
         private fun graphql(form: Map<String, String>): HttpResponse {
-            if (form["doc_id"] != docId) return ok("""{"errors":[{"message":"The GraphQL document with ID ${form["doc_id"]} was not found.","severity":"CRITICAL"}]}""")
+            if (form["doc_id"] != docId) return HttpResponse(status = 400, body = """{"errors":[{"message":"The GraphQL document with ID ${form["doc_id"]} was not found.","severity":"CRITICAL"}]}""".toByteArray())
             val variables = form["variables"].readJsonNodes()!!
             val missing = requiredFlags.filterNot { variables.has("__relay_internal__pv__Barcelona${it}relayprovider") }
             if (missing.isNotEmpty()) return ok("""{"errors":[{"message":"A server error missing_required_variable_value occured. Check server logs for details.","severity":"CRITICAL","code":1675012}]}""")
@@ -154,8 +159,52 @@ class ThreadsSkraperOfflineTest {
         }
 
         assertTrue(error.message.orEmpty().contains("was not found"), error.message)
+        assertTrue(error.message.orEmpty().contains("HTTP 400"), error.message)
         assertEquals(2, client.discoveries)
         assertEquals(2, client.graphqlForms.size)
+    }
+
+    @Test
+    fun `failed discovery scans a capped number of bundles once and is not retried`() {
+        // 150 extra bundles, none defining the operation (as if it were lazy-loaded); the op bundle itself is dropped from the shell
+        val extra = (1..150).joinToString(",") { "\"https:\\/\\/static.cdninstagram.com\\/rsrc.php\\/v4\\/x$it\\/r\\/b$it.js\"" }
+        val shell = fixture("threads/zuck-shell.html")
+            .replace("idRgniQpNIoGCCFz6GZw", "noOperationHere")
+            .replace("</body>", "<script type=\"application/json\">{\"more\":[$extra]}</script></body>")
+        val client = FakeClient(opBundles = listOf(bundle), docId = docId, requiredFlags = realFlags, shell = shell)
+
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { ThreadsSkraper(client).getPosts("/@zuck").toList() }
+        }
+
+        assertTrue(error.message.orEmpty().contains("was not found in the last 100 web app bundles"), error.message)
+        val bundleRequests = client.requests.filter { it.url.startsWith("https://static.cdninstagram.com/rsrc.php/") }
+        assertEquals(100, bundleRequests.size)
+        assertEquals(100, bundleRequests.map { it.url }.distinct().size)
+        assertTrue(bundleRequests.first().url.endsWith("/b150.js"), bundleRequests.first().url)
+        assertTrue(client.graphqlForms.isEmpty())
+    }
+
+    @Test
+    fun `profile page without user id is an error`() {
+        val shell = fixture("threads/zuck-shell.html").replace("\"user_id\":\"63055343223\"", "\"uid\":\"63055343223\"")
+        val client = FakeClient(opBundles = listOf(bundle), docId = docId, requiredFlags = realFlags, shell = shell)
+
+        val error = assertThrows(IllegalStateException::class.java) {
+            runBlocking { ThreadsSkraper(client).getPosts("/@zuck").toList() }
+        }
+
+        assertTrue(error.message.orEmpty().contains("has no user id"), error.message)
+    }
+
+    @Test
+    fun `login page an unknown user is redirected to gives no posts`() = runBlocking {
+        val login = """<html><head><meta property="og:title" content="Threads" /></head><body>
+            <script>{"define":[["LSD",[],{"token":"SCRUBBED_LSD_TOKEN"},323]]}</script></body></html>"""
+        val client = FakeClient(opBundles = listOf(bundle), docId = docId, requiredFlags = realFlags, shell = login)
+
+        assertTrue(ThreadsSkraper(client).getPosts("/@zuck").toList().isEmpty())
+        assertTrue(client.graphqlForms.isEmpty())
     }
 
     @Test

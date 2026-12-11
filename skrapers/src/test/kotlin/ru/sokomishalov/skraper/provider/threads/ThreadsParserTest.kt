@@ -58,6 +58,13 @@ class ThreadsParserTest {
     }
 
     @Test
+    fun `parseUserId takes the user id next to is_self_profile even across nested objects`() {
+        assertEquals("42", ThreadsParser.parseUserId("""{"props":{"is_self_profile":false,"tabs":{"a":{"b":1}},"user_id":"42"}}"""))
+        assertEquals("43", ThreadsParser.parseUserId("""{"viewer":{"user_id":"1"},"props":{"user_id":"43","x":{},"is_self_profile":false}}"""))
+        assertNull(ThreadsParser.parseUserId("""{"props":{"user_id":"44"}}"""))
+    }
+
+    @Test
     fun `parseOperation reads doc id and relay provider flags`() {
         val operation = ThreadsParser.parseOperation(fixture("threads/profile-bundle.js"), op)!!
 
@@ -171,5 +178,18 @@ class ThreadsParserTest {
         assertNull(info.description)
         assertEquals(12, info.statistics?.followers)
         assertNull(ThreadsParser.parsePageInfo("<html><head><title>Threads</title></head></html>"))
+    }
+
+    @Test
+    fun `parsePageInfo reads singular counts`() {
+        val html = """<html><head>
+            <meta property="og:title" content="Solo (&#064;solo) &#x2022; Threads, Say more" />
+            <meta property="og:description" content="1 Follower &#x2022; 1 Thread &#x2022; Hi. See the latest conversations with &#064;solo." />
+            </head></html>"""
+
+        val info = ThreadsParser.parsePageInfo(html)!!
+        assertEquals(1, info.statistics?.followers)
+        assertEquals(1, info.statistics?.posts)
+        assertEquals("Hi.", info.description)
     }
 }
