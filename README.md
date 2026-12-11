@@ -9,35 +9,36 @@ Skraper
 
 # Overview
 
-Kotlin/Java library and cli tool which allows scraping and downloading posts, attachments, other meta from more than 15
+Kotlin/Java library and cli tool which allows scraping and downloading posts, attachments, other meta from 30
 sources without any authorization or full page rendering. Based on jsoup, jackson and kotlin-coroutines.
 
 Repository contains:
 
 - [Cli tool](#cli-tool)
 - [Kotlin library](#kotlin-library)
+- [MCP server](#mcp-server)
 - [Telegram bot](#telegram-bot)
 
 Current list of implemented sources:
 
-- [Facebook](https://facebook.com)
-- [Instagram](https://instagram.com)
-- [Twitter](https://twitter.com)
+- [Facebook](https://facebook.com) (partial: page info and the latest post)
+- [Instagram](https://instagram.com) (partial: profile info only, posts need authorization)
+- [Twitter / X](https://twitter.com) (partial: the latest ~5 tweets plus the pinned one)
 - [Youtube](https://youtube.com)
-- [TikTok](https://tiktok.com)
+- [TikTok](https://tiktok.com) (partial: the latest ~11 videos from the creator embed)
 - [Telegram](https://t.me)
 - [Twitch](https://twitch.tv)
-- [Reddit](https://reddit.com)
+- [Reddit](https://reddit.com) (blocked by IP from some regions, use a [proxy](#a-note-on-proxies))
 - [9GAG](https://9gag.com)
-- [Pinterest](https://pinterest.com)
+- [Pinterest](https://pinterest.com) (posts come from RSS)
 - [Flickr](https://flickr.com)
 - [Tumblr](https://tumblr.com)
-- [Vimeo](https://vimeo.com)
+- [Vimeo](https://vimeo.com) (lists come from RSS, media from the player config; DRM-protected videos can not be resolved)
 - [IFunny](https://ifunny.co)
 - [Coub](https://coub.com)
-- [VK](https://vk.com)
+- [VK](https://vk.com) (community walls; personal walls need authorization)
 - [Odnoklassniki](https://ok.ru)
-- [Pikabu](https://pikabu.ru)
+- [Pikabu](https://pikabu.ru) (partial: DDoS-Guard blocks non-browser clients)
 - [Bluesky](https://bsky.app)
 - [Hacker News](https://news.ycombinator.com)
 - [Habr](https://habr.com) (hub and user article lists)
@@ -64,6 +65,27 @@ I highly recommend these providers, they work great in tandem with skraper:
   coverage and a convenient API
 - [proxys.io](https://proxys.io/?refid=461044) — affordable private IPv4/IPv6 and mobile proxies in many countries
 
+Configure a proxy once for all providers and clients (the client is rebuilt with retries, 3 by default):
+
+```kotlin
+Skrapers.configure(
+    config = SkraperClientConfig(proxy = ProxyConfig.parse("http://user:pass@host:port")),
+    retries = 3
+)
+```
+
+Or from the cli: `./skraper --proxy http://user:pass@host:port reddit /r/memes`.
+
+Proxy support by client:
+
+- JDK `DefaultBlockingSkraperClient`: HTTP(S) and SOCKS; Basic auth over CONNECT requires
+  `-Djdk.http.auth.tunneling.disabledSchemes=`
+- `OkHttpSkraperClient`: HTTP(S) and SOCKS, with authorization
+- `SpringReactiveSkraperClient`: HTTP(S) with authorization; requires `spring-context` on the classpath (Spring 6.1+)
+- `KtorSkraperClient`: rejects SOCKS and authenticated proxies, use OkHttp for those
+
+Media downloaded through ffmpeg get `-http_proxy` for HTTP proxies (SOCKS proxies and HLS are not supported there).
+
 # Bugs
 
 Unfortunately, each web-site is subject to change without any notice, so the tool may work incorrectly because of that.
@@ -78,8 +100,8 @@ Cli tool allows to:
 
 Requirements:
 
-- Java: 1.8 +
-- Maven (optional)
+- Java: 17 +
+- Maven (optional, the wrapper `./mvnw` is included)
 
 Build tool
 
@@ -93,43 +115,81 @@ Usage:
 ./skraper --help
 ```
 
+`TARGET` is either a full URL (the provider is detected automatically) or a provider name followed by a `PATH`.
+Run `./skraper --help` for the full list of providers.
+
 ```text
-usage: [-h] PROVIDER PATH [-n LIMIT] [-t TYPE] [-o OUTPUT] [-m]
+usage: [-h] TARGET... [-n LIMIT] [-t TYPE] [-o OUTPUT] [--stdout] [-m] [--info]
+       [--since SINCE] [--proxy PROXY] [--timeout TIMEOUT]
        [--parallel-downloads PARALLEL_DOWNLOADS]
 
-optional arguments:
-  -h, --help                                show this help message and exit
-
-  -n LIMIT, --limit LIMIT                   posts limit (50 by default)
-
-  -t TYPE, --type TYPE                      output type, options: [log, csv, json, xml, yaml]
-
-  -o OUTPUT, --output OUTPUT                output path
-
-  -m, --media-only                          scrape media only
-
-  --parallel-downloads PARALLEL_DOWNLOADS   amount of parallel downloads for media items if
-                                            enabled flag --media-only (4 by default)
-
-
-positional arguments:
-  PROVIDER                                  skraper provider, options: facebook, instagram,
-                                            twitter, youtube, tiktok, telegram, twitch, reddit,
-                                            9gag, pinterest, flickr, tumblr, ifunny, vk, pikabu,
-                                            vimeo, odnoklassniki, coub
-
-  PATH                                      path to user/community/channel/topic/trend
+  -n LIMIT, --limit LIMIT       posts limit (50 by default)
+  -t TYPE, --type TYPE          output type, options: [log, csv, json, xml, yaml]
+  -o OUTPUT, --output OUTPUT    output path, '-' writes to stdout
+  --stdout                      same as '-o -' (only data goes to stdout, logs go to stderr)
+  -m, --media-only              scrape media only
+  --info                        print page info instead of posts
+  --since SINCE                 stop at the first post older than this ISO-8601 date or instant
+  --proxy PROXY                 scheme://[user:password@]host:port (http, https, socks, socks5)
+  --timeout TIMEOUT             connect and read timeout in seconds
+  --parallel-downloads N        amount of parallel downloads with --media-only (4 by default)
 ```
+
+Exit codes: `0` success, `1` runtime failure, `2` invalid arguments.
 
 Examples:
 
 ```bash
-./skraper 9gag /hot 
+./skraper https://9gag.com/hot
 ./skraper reddit /r/memes -n 5 -t csv -o ./reddit/posts
 ./skraper instagram /explore/tags/memes -t json
 ./skraper flickr /photos/harrythehawk -t yaml
 ./skraper pinterest /levato/meme -t xml
 ./skraper youtube /user/JetBrainsTV/videos --media-only -n 2
+./skraper https://bsky.app/profile/bsky.app --info --stdout
+./skraper https://t.me/durov --since 2026-12-01 -t json --stdout | jq .
+./skraper --proxy http://user:pass@host:port --timeout 20 reddit /r/memes
+```
+
+# MCP server
+
+The `mcp` module is a [Model Context Protocol](https://modelcontextprotocol.io) server (stdio) which lets AI agents
+read posts, page info and media from all the sources above. Requires Java 17+.
+
+Build the fat jar (`mcp/target/skraper-mcp.jar`):
+
+```bash
+./mvnw clean package -DskipTests=true -pl mcp -am
+```
+
+Tools:
+
+- `list_providers`: supported providers
+- `get_posts(url, limit = 20 (max 100), since?)`: latest posts of a user/community/channel
+- `get_page_info(url)`: page/profile info
+- `resolve_media(url, type?)`: direct media url
+- `download_media(url, dir, type?)`: download media to an absolute directory
+
+Environment variables: `SKRAPER_PROXY` (e.g. `http://user:pass@host:port`), `SKRAPER_TIMEOUT_SECONDS`.
+
+Claude Code:
+
+```bash
+claude mcp add skraper -- java -jar /path/skraper-mcp.jar
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "skraper": {
+      "command": "java",
+      "args": ["-jar", "/path/skraper-mcp.jar"],
+      "env": { "SKRAPER_PROXY": "http://user:pass@host:port" }
+    }
+  }
+}
 ```
 
 # Kotlin Library
@@ -205,8 +265,8 @@ Current http-client implementation list:
 
 - [DefaultBlockingClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/jdk/DefaultBlockingSkraperClient.kt):
   simple java.net.* blocking api implementation
-- [OkHttpSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/okhttp/OkHttpSkraperClient.kt): [okhttp3](https://mvnrepository.com/artifact/com.squareup.okhttp3/okhttp)
-  implementation
+- [OkHttpSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/okhttp/OkHttpSkraperClient.kt): [okhttp3](https://mvnrepository.com/artifact/com.squareup.okhttp3/okhttp-jvm)
+  implementation (artifact `okhttp-jvm`; Android users: `okhttp` / `okhttp-android`)
 - [SpringReactiveSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/spring/SpringReactiveSkraperClient.kt): [spring-webflux client](https://mvnrepository.com/artifact/org.springframework/spring-webflux)
   implementation
 - [KtorSkraperClient](skrapers/src/main/kotlin/ru/sokomishalov/skraper/client/ktor/KtorSkraperClient.kt): [ktor-client-jvm](https://mvnrepository.com/artifact/io.ktor/ktor-client-core-jvm)
@@ -218,6 +278,9 @@ detects the most suitable implementation by classpath automatically.
 Each client implementation accepts a pre-configured underlying http client, which is the right place to set up a proxy.
 As mentioned [above](#a-note-on-proxies), a decent proxy (e.g. [mobileproxy.space](https://mobileproxy.space/?p=269737))
 makes scraping a lot more reliable:
+
+The simplest way is `Skrapers.configure(SkraperClientConfig(proxy = ProxyConfig.parse("http://user:pass@host:port")))`.
+Alternatively pass a pre-configured client:
 
 ```kotlin
 val skraperClient = OkHttpSkraperClient(
