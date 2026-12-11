@@ -48,6 +48,9 @@ internal object WeiboParser {
     /** The API answers `ok:1` on success; `ok:-100` (login redirect), `0` or non-JSON mean stale visitor cookies. */
     fun isOk(json: String): Boolean = json.parse()?.getByPath("ok")?.asInt() == 1
 
+    /** Raw `ok` value for diagnostics, null when absent or the body is not JSON. */
+    fun okValue(json: String?): String? = json?.parse()?.getByPath("ok")?.asText()
+
     /** User id from `/u/<uid>`, `/profile/<uid>`, `/<uid>` (any weibo url) or a bare numeric id. */
     fun parseUid(path: String): String? {
         val trimmed = path.trim()
