@@ -67,7 +67,7 @@ internal object TumblrParser {
                 ?.parent()
                 ?.wholeText()
                 .orEmpty(),
-            media = getElementsByTag("figure").mapNotNull { f ->
+            media = getElementsByTag("figure").filter { it.closest("header") == null }.mapNotNull { f ->
                 val video = f.getFirstElementByTag("video")
                 val img = f.getFirstElementByTag("img")
 

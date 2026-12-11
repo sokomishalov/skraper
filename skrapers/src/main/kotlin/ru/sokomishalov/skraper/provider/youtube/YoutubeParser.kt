@@ -25,12 +25,7 @@ import ru.sokomishalov.skraper.internal.serialization.getString
 import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
 import ru.sokomishalov.skraper.model.*
 import java.time.Duration
-import java.time.Duration.ZERO
 import java.time.Instant
-import java.time.Period
-import java.time.chrono.ChronoPeriod
-import java.time.temporal.ChronoUnit.DAYS
-import java.time.temporal.TemporalAmount
 
 /**
  * Pure mapping of a YouTube channel/search page (embedded `ytInitialData`) to skraper models.
@@ -38,6 +33,8 @@ import java.time.temporal.TemporalAmount
 internal object YoutubeParser {
 
     private const val BASE_URL = YoutubeSkraper.BASE_URL
+
+    private val TIME_AGO_REGEX = Regex("""(\d+)\s*([A-Za-z]+)""")
 
     private val VIDEO_ID_REGEX = Regex("""(?:[?&]v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{6,})""")
 
@@ -67,16 +64,28 @@ internal object YoutubeParser {
     }
 
     /**
+     * Reads `videoRenderer`/`gridVideoRenderer` (search, legacy) and `lockupViewModel` (channel videos tab) entries.
+     *
      * @param now reference instant for relative "N days ago" timestamps
      */
     fun parsePosts(page: Document?, now: Instant = Instant.now()): List<Post> {
-        val jsonMetadata = page?.readJsonMetadata()
-        return listOf(
+        val jsonMetadata = page?.readJsonMetadata() ?: return emptyList()
+        val channel = jsonMetadata.toChannelAuthor()
+
+        val renderers = listOf(
             "videoRenderer",
             "gridVideoRenderer"
         ).flatMap { field ->
-            jsonMetadata?.findParents(field)?.map { it[field] }.orEmpty()
+            jsonMetadata.findParents(field).map { it[field] }
         }.map { it.toPost(now) }
+
+        val lockups = jsonMetadata
+            .findParents("lockupViewModel")
+            .map { it["lockupViewModel"] }
+            .filter { it.getString("contentType") == "LOCKUP_CONTENT_TYPE_VIDEO" }
+            .map { it.toLockupPost(now, channel) }
+
+        return renderers + lockups
     }
 
     fun parsePageInfo(page: Document?): PageInfo? {
@@ -84,7 +93,7 @@ internal object YoutubeParser {
 
         return jsonMetadata?.run {
             PageInfo(
-                nick = getString("metadata.channelMetadataRenderer.vanityChannelUrl")?.substringAfter("/user/"),
+                nick = getString("metadata.channelMetadataRenderer.vanityChannelUrl")?.substringAfterLast("/")?.removePrefix("@"),
                 name = getString("metadata.channelMetadataRenderer.title"),
                 description = getString("metadata.channelMetadataRenderer.description"),
                 statistics = PageStatistics(
@@ -109,6 +118,42 @@ internal object YoutubeParser {
             .readJsonNodes()
     }
 
+    private fun JsonNode.toChannelAuthor(): Author? {
+        val name = getString("metadata.channelMetadataRenderer.title") ?: return null
+        return Author(name = name, url = getString("metadata.channelMetadataRenderer.channelUrl"))
+    }
+
+    private fun JsonNode.toLockupPost(now: Instant, channel: Author?): Post {
+        val id = getString("contentId").orEmpty()
+        val url = "$BASE_URL/watch?v=$id"
+        val parts = getByPath("metadata.lockupMetadataViewModel.metadata.contentMetadataViewModel.metadataRows")
+            ?.flatMap { row -> row["metadataParts"]?.toList().orEmpty() }
+            ?.mapNotNull { it.getString("text.content") }
+            .orEmpty()
+        val views = parts.firstOrNull { "ago" !in it }?.substringBefore(" ")?.parseCompactCount()?.toInt()
+        val published = parts.firstOrNull { it.endsWith("ago") }?.extractTimeAgo(now)
+
+        val duration = getByPath("contentImage.thumbnailViewModel.overlays")
+            ?.flatMap { it.get("thumbnailBottomOverlayViewModel")?.get("badges")?.toList().orEmpty() }
+            ?.firstNotNullOfOrNull { it.getString("thumbnailBadgeViewModel.text") }
+            ?.takeIf { it.firstOrNull()?.isDigit() == true }
+            ?.extractDuration()
+
+        val thumbnail = getByPath("contentImage.thumbnailViewModel.image.sources")?.lastOrNull()?.run {
+            Image(url = getString("url").orEmpty(), aspectRatio = getInt("width") / getInt("height"))
+        }
+
+        return Post(
+            id = id,
+            text = getString("metadata.lockupMetadataViewModel.title.content"),
+            publishedAt = published,
+            statistics = PostStatistics(views = views),
+            media = listOf(Video(url = url, duration = duration, thumbnail = thumbnail)),
+            url = url,
+            author = channel
+        )
+    }
+
     private fun JsonNode.toPost(now: Instant): Post {
         val videos = extractVideos()
         val authorName = getString("ownerText.runs.0.text")
@@ -116,9 +161,9 @@ internal object YoutubeParser {
         return Post(
             id = getString("videoId").orEmpty(),
             text = getString("title.runs.0.text"),
-            publishedAt = getString("publishedTimeText")?.extractTimeAgo(now),
+            publishedAt = (getString("publishedTimeText.simpleText") ?: getString("publishedTimeText"))?.extractTimeAgo(now),
             statistics = PostStatistics(
-                views = getString("viewCountText.simpleText")?.substringBefore(" ")?.replace(",", "")?.toIntOrNull(),
+                views = getString("viewCountText.simpleText")?.substringBefore(" ")?.replace(",", "")?.toLongOrNull()?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
             ),
             media = videos,
             url = videos.firstOrNull()?.url,
@@ -128,7 +173,7 @@ internal object YoutubeParser {
 
     private fun JsonNode.extractVideos(): List<Video> {
         return listOf(Video(
-            url = BASE_URL + getString("navigationEndpoint.commandMetadata.webCommandMetadata.url"),
+            url = "$BASE_URL/watch?v=${getString("videoId").orEmpty()}",
             duration = getString("thumbnailOverlays.0.thumbnailOverlayTimeStatusRenderer.text.simpleText")?.extractDuration(),
             thumbnail = getByPath("thumbnail.thumbnails")?.lastOrNull()?.run {
                 Image(
@@ -152,30 +197,26 @@ internal object YoutubeParser {
             ?.firstOrNull()
     }
 
+    /**
+     * Understands both "3 days ago" and the abbreviated "12d ago" / "5mo ago" / "17y ago" forms.
+     */
     private fun String.extractTimeAgo(now: Instant): Instant? {
-        val amount = split(" ")
-            .firstOrNull()
-            ?.toIntOrNull()
-            ?: 1
+        val match = TIME_AGO_REGEX.find(this)
+        val amount = match?.groupValues?.get(1)?.toLongOrNull() ?: 1L
+        val unit = match?.groupValues?.get(2)?.lowercase().orEmpty()
 
-        val temporalAmount: TemporalAmount = when {
-            contains("moment", ignoreCase = true) -> Duration.ofMillis(amount.toLong())
-            contains("second", ignoreCase = true) -> Duration.ofSeconds(amount.toLong())
-            contains("minute", ignoreCase = true) -> Duration.ofMinutes(amount.toLong())
-            contains("hour", ignoreCase = true) -> Duration.ofHours(amount.toLong())
-            contains("day", ignoreCase = true) -> Duration.ofDays(amount.toLong())
-            contains("week", ignoreCase = true) -> Period.ofWeeks(amount)
-            contains("month", ignoreCase = true) -> Period.ofMonths(amount)
-            contains("year", ignoreCase = true) -> Period.ofYears(amount)
-            else -> ZERO
+        val duration = when {
+            unit.startsWith("mo") && !unit.startsWith("mom") -> Duration.ofDays(amount * 30)
+            unit.startsWith("mom") || contains("moment", ignoreCase = true) -> Duration.ZERO
+            unit.startsWith("s") -> Duration.ofSeconds(amount)
+            unit.startsWith("m") -> Duration.ofMinutes(amount)
+            unit.startsWith("h") -> Duration.ofHours(amount)
+            unit.startsWith("d") -> Duration.ofDays(amount)
+            unit.startsWith("w") -> Duration.ofDays(amount * 7)
+            unit.startsWith("y") -> Duration.ofDays(amount * 365)
+            else -> return null
         }
-        val millisAgo = when (temporalAmount) {
-            is Duration -> temporalAmount.toMillis()
-            is ChronoPeriod -> Duration.ofDays(temporalAmount.get(DAYS)).toMillis()
-            else -> 0
-        }
-
-        return Instant.ofEpochMilli(now.toEpochMilli() - millisAgo)
+        return now.minus(duration)
     }
 
     private fun String.extractDuration(): Duration {

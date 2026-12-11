@@ -15,7 +15,6 @@
  */
 package ru.sokomishalov.skraper.provider.coub
 
-import org.jsoup.Jsoup
 import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -24,12 +23,12 @@ import ru.sokomishalov.skraper.model.Video
 
 /**
  * `haladdin-timeline.json` is `/api/v2/timeline/channel/haladdin?order_by=newest&page=1&scope=all&permalink=haladdin`,
- * `haladdin-page.html` is `https://coub.com/haladdin` (scripts/styles stripped), both captured with `/usr/bin/curl`.
+ * `haladdin-channel.json` is `/api/v2/channels/haladdin`, all captured with `/usr/bin/curl`.
  */
 class CoubParserTest {
 
     private val timeline = fixture("coub/haladdin-timeline.json").readJsonNodes()
-    private val page = Jsoup.parse(fixture("coub/haladdin-page.html"))
+    private val channel = fixture("coub/haladdin-channel.json").readJsonNodes()
 
     @Test
     fun `parsePosts maps ids, text, date and stats`() {
@@ -66,19 +65,29 @@ class CoubParserTest {
         assertTrue(CoubParser.parsePosts(null).isEmpty())
     }
 
-    /**
-     * Characterisation of the current (broken, see "Check user page info") mapping: the live page has no `og:url`
-     * any more, so the nick is null. Task 13A fixes the nick.
-     */
     @Test
-    fun `parsePageInfo maps og tags`() {
-        val info = CoubParser.parsePageInfo(page)!!
+    fun `parsePageInfo maps the channel json`() {
+        val info = CoubParser.parsePageInfo(channel)!!
 
-        assertNull(info.nick)
+        assertEquals("haladdin", info.nick)
+        assertEquals("Haladdin", info.name)
+        assertNull(info.description) // the channel has an empty description
         assertEquals(4, info.statistics?.followers)
-        assertEquals("Haladdin — 14 coubs on Coub", info.name)
-        assertNull(info.description) // the text after the last "." is empty for the current og:description
-        assertEquals("https://coub.com/brand/coub-logo-mark-512.png", info.avatar?.url)
+        assertEquals(14, info.statistics?.posts)
+        assertEquals(11, info.statistics?.following)
+        assertTrue(info.avatar!!.url.startsWith("https://attachments-cdn-s.coub.com/coub_storage/channel/cw_avatar/"))
+        assertFalse("%{version}" in info.avatar!!.url)
         assertNull(CoubParser.parsePageInfo(null))
+    }
+
+    @Test
+    fun `parseVideo maps the direct cdn file of a single coub`() {
+        val video = CoubParser.parseVideo(fixture("coub/coub-33nsi8.json").readJsonNodes())!!
+
+        assertTrue(video.url.startsWith("https://attachments-cdn-s.coub.com/") && video.url.endsWith(".mp4"))
+        assertEquals(10L, video.duration?.seconds)
+        assertEquals(1280.0 / 954.0, video.aspectRatio!!, 0.001)
+        assertNull(CoubParser.parseVideo("""{"id":1}""".readJsonNodes()))
+        assertNull(CoubParser.parseVideo(null))
     }
 }

@@ -21,7 +21,13 @@ import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByAttributeValue
 import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByClass
 import ru.sokomishalov.skraper.internal.parse.openGraph
 import ru.sokomishalov.skraper.internal.parse.parseCompactCount
+import ru.sokomishalov.skraper.internal.number.div
+import ru.sokomishalov.skraper.internal.serialization.getInt
+import ru.sokomishalov.skraper.internal.serialization.getLong
+import ru.sokomishalov.skraper.internal.serialization.getString
+import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
 import ru.sokomishalov.skraper.model.*
+import java.time.Duration
 
 /**
  * Pure mapping of ok.ru group pages to skraper models.
@@ -64,8 +70,8 @@ internal object OdnoklassnikiParser {
                 reposts = widgetCount("reshare"),
             ),
             media = getElementsByClass("vid-card").mapNotNull { it.getFirstElementByClass("vid-card_cnt_w")?.id()?.substringAfterLast("_")?.takeWhile { it.isDigit() }?.let { "${BASE_URL}/video/${it}" }?.toVideo() }
-                    + getElementsByAttribute("data-mp4src").mapNotNull { it.attr("data-mp4src").let { "https:${it}" }.toVideo() }
-                    + getElementsByClass("collage_img").mapNotNull { it.attr("src").let { "https:${it}" }.toImage() },
+                    + getElementsByAttribute("data-mp4src").mapNotNull { it.attr("data-mp4src").absoluteUrl()?.toVideo() }
+                    + getElementsByClass("collage_img").mapNotNull { it.attr("src").absoluteUrl()?.toImage() },
             url = topicHref?.takeIf { it.startsWith("/") }?.let { BASE_URL + it.substringBefore("?") },
             author = nick?.let {
                 Author(
@@ -78,11 +84,48 @@ internal object OdnoklassnikiParser {
         )
     }
 
+    /**
+     * ok.ru serves protocol-relative (`//host/...`) as well as absolute (`https://host/...`) urls.
+     */
+    private fun String.absoluteUrl(): String? {
+        return when {
+            isBlank() -> null
+            startsWith("//") -> "https:$this"
+            startsWith("/") -> BASE_URL + this
+            else -> this
+        }
+    }
+
+    /**
+     * The best mp4 of a video page's `OKVideo` player block (`data-options.flashvars.metadata.videos`), applied to [media].
+     */
+    fun parseVideo(document: Document?, media: Video): Video? {
+        val metadata = document
+            ?.getElementsByAttribute("data-options")
+            ?.firstNotNullOfOrNull { element ->
+                element.attr("data-options").readJsonNodes()?.get("flashvars")?.get("metadata")
+            }
+            ?.let { if (it.isTextual) it.asText().readJsonNodes() else it }
+            ?: return null
+
+        val renditions = metadata.get("videos")?.toList().orEmpty().filter { !it.getString("url").isNullOrBlank() }
+        val best = QUALITY_ORDER.firstNotNullOfOrNull { name -> renditions.firstOrNull { it.getString("name") == name } }
+            ?: renditions.lastOrNull()
+            ?: return null
+
+        return media.copy(
+            url = best.getString("url").orEmpty().absoluteUrl().orEmpty(),
+            aspectRatio = metadata.getInt("movie.width") / metadata.getInt("movie.height"),
+            duration = metadata.getLong("movie.duration")?.let { Duration.ofSeconds(it) } ?: media.duration,
+            thumbnail = metadata.getString("movie.poster")?.absoluteUrl()?.toImage() ?: media.thumbnail
+        )
+    }
+
+    private val QUALITY_ORDER = listOf("full", "quad", "ultra", "hd", "sd", "low", "lowest", "mobile")
+
     private fun Element.widgetCount(type: String): Int? {
         return getFirstElementByAttributeValue("data-widget-item-type", type)
             ?.getFirstElementByClass("widget_count")
-            ?.html()
-            ?.parseCompactCount()
-            ?.toInt()
+            ?.let { counter -> counter.html().parseCompactCount()?.toInt() ?: 0.takeIf { counter.hasClass("__empty") } }
     }
 }

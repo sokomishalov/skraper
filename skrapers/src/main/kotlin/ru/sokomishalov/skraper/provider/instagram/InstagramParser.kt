@@ -16,6 +16,9 @@
 package ru.sokomishalov.skraper.provider.instagram
 
 import com.fasterxml.jackson.databind.JsonNode
+import org.jsoup.nodes.Document
+import ru.sokomishalov.skraper.internal.parse.openGraph
+import ru.sokomishalov.skraper.internal.parse.parseCompactCount
 import ru.sokomishalov.skraper.internal.number.div
 import ru.sokomishalov.skraper.internal.serialization.*
 import ru.sokomishalov.skraper.model.*
@@ -57,6 +60,32 @@ internal object InstagramParser {
                 avatar = getFirstByPath("profile_pic_url_hd", "profile_pic_url")?.asText()?.toImage(),
             )
         }
+    }
+
+    private val PROFILE_COUNTS_REGEX = Regex("""([\d.,]+[KMBkmb]?)\s+Followers,\s+([\d.,]+[KMBkmb]?)\s+Following,\s+([\d.,]+[KMBkmb]?)\s+Posts""")
+    private val PROFILE_TITLE_REGEX = Regex("""^(.*?)\s*\(@([^)]+)\)""")
+
+    /**
+     * Page info from the og tags of a profile page; Instagram serves them to crawler user agents even though the same page
+     * is an empty login-walled shell for browsers.
+     */
+    fun parseProfilePage(document: Document?): PageInfo? {
+        if (document == null) return null
+        val og = document.openGraph()
+        val title = PROFILE_TITLE_REGEX.find(og["title"].orEmpty())
+        val nick = title?.groupValues?.get(2) ?: og["url"]?.trimEnd('/')?.substringAfterLast("/") ?: return null
+        val counts = PROFILE_COUNTS_REGEX.find(og["description"].orEmpty())?.groupValues
+
+        return PageInfo(
+            nick = nick,
+            name = title?.groupValues?.get(1)?.takeIf { it.isNotBlank() } ?: nick,
+            statistics = PageStatistics(
+                followers = counts?.get(1)?.parseCompactCount()?.toInt(),
+                following = counts?.get(2)?.parseCompactCount()?.toInt(),
+                posts = counts?.get(3)?.parseCompactCount()?.toInt(),
+            ),
+            avatar = og["image"]?.toImage(),
+        )
     }
 
     private fun JsonNode.toPost(): Post {

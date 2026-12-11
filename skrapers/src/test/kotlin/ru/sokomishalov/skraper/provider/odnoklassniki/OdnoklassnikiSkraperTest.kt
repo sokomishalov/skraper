@@ -16,11 +16,17 @@
 package ru.sokomishalov.skraper.provider.odnoklassniki
 
 import org.junit.jupiter.api.Test
+import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.client.SkraperClientConfig
+import ru.sokomishalov.skraper.client.ktor.KtorSkraperClient
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Video
 import ru.sokomishalov.skraper.provider.AbstractSkraperTest
+import java.time.Duration
 
 class OdnoklassnikiSkraperTest : AbstractSkraperTest() {
+    // ok.ru's video CDN throttles anonymous downloads to ~250 KB/s: a full-size mp4 needs more than the default 1 minute
+    override val client: SkraperClient = KtorSkraperClient(SkraperClientConfig(readTimeout = Duration.ofMinutes(10)))
     override val skraper = OdnoklassnikiSkraper(client = client)
     private val community: String = "milota"
 

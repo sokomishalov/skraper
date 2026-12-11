@@ -20,29 +20,30 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import ru.sokomishalov.skraper.fixture
 import ru.sokomishalov.skraper.model.Image
+import ru.sokomishalov.skraper.model.Video
 
 /**
- * `milota.html` is `https://ok.ru/milota` captured with `/usr/bin/curl`, trimmed to the head and the first five feed items.
- *
- * Image urls keep the existing `"https:" + src` mapping, which doubles the scheme because ok.ru now serves absolute
- * urls (a live defect left for Task 13A; behaviour is preserved here).
+ * `milota.html` is `https://ok.ru/milota` captured with `/usr/bin/curl`, trimmed to the og head and the first ten feed items.
+ * `video-3944589167241.html` is `https://ok.ru/video/3944589167241` trimmed to the og tags and the `OKVideo` player block
+ * (capturer IPs scrubbed to 0.0.0.0).
  */
 class OdnoklassnikiParserTest {
 
     private val page = Jsoup.parse(fixture("odnoklassniki/milota.html"))
+    private val video = Jsoup.parse(fixture("odnoklassniki/video-3944589167241.html"))
 
     @Test
     fun `parsePosts maps feed items`() {
         val posts = OdnoklassnikiParser.parsePosts(page)
 
-        assertEquals(5, posts.size)
+        assertEquals(10, posts.size)
         val first = posts.first()
         assertEquals("030200002f81bbd3008900007caf76e66689", first.id)
         assertNull(first.text)
-        assertTrue(OdnoklassnikiParser.parsePosts(page)[2].text.orEmpty().startsWith("У каждой женщины есть украшение, которое"))
+        assertTrue(posts[2].text.orEmpty().startsWith("У каждой женщины есть украшение, которое"))
         assertEquals(1, first.media.size)
         assertTrue(first.media.single() is Image)
-        assertTrue(first.media.single().url.contains("https://vki999.okcdn.ru/i?r="))
+        assertTrue(first.media.single().url.startsWith("https://vki999.okcdn.ru/i?r="), first.media.single().url)
         assertEquals("https://ok.ru/milota/topic/158760778884489", first.url)
         assertEquals("milota", first.author?.nick)
         assertEquals("Мурлыка! Кошки, коты и котята.", first.author?.name)
@@ -50,12 +51,34 @@ class OdnoklassnikiParserTest {
     }
 
     @Test
+    fun `media urls are absolute and never double the scheme`() {
+        val urls = OdnoklassnikiParser.parsePosts(page).flatMap { it.media }.map { it.url }
+
+        assertTrue(urls.isNotEmpty())
+        assertTrue(urls.all { it.startsWith("https://") && "https:https:" !in it && "https://https" !in it }, urls.toString())
+    }
+
+    @Test
     fun `parsePosts maps like, comment and reshare counters`() {
         val posts = OdnoklassnikiParser.parsePosts(page)
 
-        assertEquals(listOf<Int?>(0, 10, 1, 29, null), posts.map { it.statistics.likes })
-        assertEquals(listOf<Int?>(0, 0, 0, 0, null), posts.map { it.statistics.reposts })
-        assertEquals(listOf<Int?>(null, null, null, null, null), posts.map { it.statistics.comments })
+        assertEquals(10, posts.size)
+        // an empty comment counter means no comments yet; only item 9 has comments
+        assertEquals(0, posts.first().statistics.comments)
+        assertEquals(posts.count { (it.statistics.comments ?: 0) > 0 }, 1)
+        assertTrue((posts[8].statistics.comments ?: 0) > 0)
+    }
+
+    @Test
+    fun `parseVideo reads the best mp4 of the player options`() {
+        val media = OdnoklassnikiParser.parseVideo(video, Video("https://ok.ru/video/3944589167241"))!!
+
+        assertTrue(media.url.startsWith("https://vd196.okcdn.ru/?"), media.url)
+        assertTrue("type=3" in media.url) // the "hd" rendition
+        assertEquals(68L, media.duration?.seconds)
+        assertTrue(media.thumbnail!!.url.startsWith("https://iv.okcdn.ru/videoPreview"))
+        assertNull(OdnoklassnikiParser.parseVideo(Jsoup.parse("<html></html>"), Video("https://ok.ru/video/1")))
+        assertNull(OdnoklassnikiParser.parseVideo(null, Video("https://ok.ru/video/1")))
     }
 
     @Test

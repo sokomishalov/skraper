@@ -25,43 +25,60 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * `synthetic-videos.html` is SYNTHETIC: the live /@user/videos page now ships `lockupViewModel` entries
- * instead of the `videoRenderer`/`gridVideoRenderer` the current mapping reads. `mrbeast-page.html` is a
- * real channel page captured with curl, trimmed to its `metadata` and `header` blocks of `ytInitialData`.
+ * `mrbeast-videos.html` (channel /videos tab, `lockupViewModel` entries) and `search-videos.html`
+ * (`videoRenderer` entries of a search results page) are real captures trimmed to the parts the parser reads.
+ * `mrbeast-page.html` is a real channel page trimmed to its `metadata` and `header` blocks of `ytInitialData`.
  */
 class YoutubeParserTest {
 
     private val now = Instant.parse("2026-12-11T12:00:00Z")
-    private val videos = Jsoup.parse(fixture("youtube/synthetic-videos.html"))
+    private val channelVideos = Jsoup.parse(fixture("youtube/mrbeast-videos.html"))
+    private val search = Jsoup.parse(fixture("youtube/search-videos.html"))
     private val channel = Jsoup.parse(fixture("youtube/mrbeast-page.html"))
 
     @Test
-    fun `parsePosts maps grid and list video renderers`() {
-        val posts = YoutubeParser.parsePosts(videos, now)
+    fun `parsePosts maps lockup view models of a channel videos tab`() {
+        val posts = YoutubeParser.parsePosts(channelVideos, now)
 
-        assertEquals(2, posts.size)
-        val grid = posts.first { it.id == "vid00000001" }
-        assertEquals("First synthetic video", grid.text)
-        assertEquals(1234, grid.statistics.views)
-        assertEquals(now.minus(Duration.ofDays(3)), grid.publishedAt)
-        assertEquals("https://www.youtube.com/watch?v=vid00000001", grid.url)
-        assertNull(grid.author)
-        val video = grid.media.single() as Video
-        assertEquals(grid.url, video.url)
-        assertEquals(Duration.ofMinutes(12).plusSeconds(34), video.duration)
-        assertEquals("https://i.ytimg.com/vi/vid00000001/hq.jpg", video.thumbnail?.url)
+        assertEquals(4, posts.size)
+        val first = posts.first()
+        assertEquals("6C-xmYnZ_Rc", first.id)
+        assertEquals("Drive Around Earth In Lamborghini, Keep It!", first.text)
+        assertEquals(135_000_000, first.statistics.views)
+        assertEquals(now.minus(Duration.ofDays(12)), first.publishedAt)
+        assertEquals("https://www.youtube.com/watch?v=6C-xmYnZ_Rc", first.url)
+        assertEquals("MrBeast", first.author?.name)
+        assertEquals("https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA", first.author?.url)
+        val video = first.media.single() as Video
+        assertEquals(first.url, video.url)
+        assertEquals(Duration.ofMinutes(49).plusSeconds(40), video.duration)
+        assertTrue(video.thumbnail!!.url.startsWith("https://i.ytimg.com/vi/6C-xmYnZ_Rc/"))
+        assertTrue(posts.all { it.id.isNotBlank() && it.text?.isNotBlank() == true })
+    }
 
-        val list = posts.first { it.id == "vid00000002" }
-        assertEquals(Duration.ofHours(1).plusMinutes(2).plusSeconds(3), (list.media.single() as Video).duration)
-        assertEquals("Synthetic Channel", list.author?.name)
-        assertEquals("https://www.youtube.com/@SyntheticChannel", list.author?.url)
+    @Test
+    fun `parsePosts maps video renderers of search results`() {
+        val posts = YoutubeParser.parsePosts(search, now)
+
+        assertEquals(3, posts.size)
+        val first = posts.first()
+        assertEquals("tAGnKpE4NCI", first.id)
+        assertEquals("Metallica: Nothing Else Matters (Official Music Video)", first.text)
+        assertEquals(1_720_618_461, first.statistics.views)
+        assertEquals("https://www.youtube.com/watch?v=tAGnKpE4NCI", first.url)
+        assertEquals("Metallica", first.author?.name)
+        assertEquals("https://www.youtube.com/channel/UCbulh9WdLtEXiooRcYK7SWw", first.author?.url)
+        assertEquals(Duration.ofMinutes(6).plusSeconds(26), (first.media.single() as Video).duration)
+        // "17y ago" abbreviated relative time
+        assertEquals(now.minus(Duration.ofDays(17 * 365L)), first.publishedAt)
+        assertNotNull(posts[1].publishedAt) // "5mo ago"
     }
 
     @Test
     fun `parsePageInfo maps a real channel page`() {
         val info = YoutubeParser.parsePageInfo(channel)!!
 
-        assertEquals("http://www.youtube.com/@MrBeast", info.nick) // vanityChannelUrl is only stripped of "/user/"
+        assertEquals("MrBeast", info.nick)
         assertEquals("MrBeast", info.name)
         assertFalse(info.description.isNullOrEmpty())
         assertNotNull(info.avatar)
