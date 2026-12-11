@@ -27,4 +27,29 @@ class ModelExtensionsTest {
 
         assertEquals("https://www.youtube.com/user/VineAholic?gl=En&hl=en", res)
     }
+
+    @Test
+    fun `Post and PageInfo keep positional construction`() {
+        val post = Post("1", "t")
+        assertEquals(null, post.url)
+        assertEquals(null, post.author)
+        assertEquals(null, PageInfo(nick = "n").url)
+        assertEquals("x", Author(nick = "x").name)
+    }
+
+    @Test
+    fun `original five-arg Post keeps compiling and new fields round-trip`() {
+        val old = Post("1", "t", null, PostStatistics(), emptyList())
+        assertEquals(null, old.url)
+        assertEquals(null, old.author)
+
+        val avatar = Image("https://a/img.png")
+        val author = Author(nick = "n", name = "N", url = "https://a/n", avatar = avatar)
+        val post = Post("1", "t", url = "https://a/p/1", author = author)
+        assertEquals("https://a/p/1", post.url)
+        assertEquals(author, post.author)
+        assertEquals("https://a/n", post.author?.url)
+        assertEquals(avatar, post.author?.avatar)
+        assertEquals("https://a/page", PageInfo(nick = "n", url = "https://a/page").url)
+    }
 }

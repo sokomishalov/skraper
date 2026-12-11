@@ -31,9 +31,13 @@ import okio.buffer
 import okio.sink
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.HttpResponse
+import ru.sokomishalov.skraper.client.HttpStatusException
+import ru.sokomishalov.skraper.client.ProxyType
+import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_CONNECTION_TIMEOUT
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_READ_TIMEOUT
+import ru.sokomishalov.skraper.internal.net.parseSetCookies
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
@@ -50,6 +54,8 @@ class OkHttpSkraperClient(
     private val client: OkHttpClient = DEFAULT_CLIENT
 ) : SkraperClient {
 
+    constructor(config: SkraperClientConfig) : this(buildClient(config))
+
     override suspend fun request(request: HttpRequest): HttpResponse {
         return client
             .newCall(request.prepareCall())
@@ -58,7 +64,8 @@ class OkHttpSkraperClient(
                 HttpResponse(
                     status = it.code,
                     headers = it.headers.toMap(),
-                    body = withContext(IO) { it.body?.bytes() }
+                    body = withContext(IO) { it.body?.bytes() },
+                    cookies = parseSetCookies(it.headers.values("Set-Cookie"))
                 )
             }
     }
@@ -68,15 +75,24 @@ class OkHttpSkraperClient(
             .newCall(request.prepareCall())
             .await()
 
-        withContext(IO) {
-            destFile.sink().buffer().use { sink ->
-                response.body?.source()?.use { source ->
-                    val sinkBuffer: Buffer = sink.buffer
-                    val bufferSize = 8 * 1024
+        response.use {
+            if (!it.isSuccessful) throw HttpStatusException(it.code, request.url)
 
-                    while (source.read(sinkBuffer, bufferSize.toLong()) != -1L) sink.emit()
+            withContext(IO) {
+                try {
+                    destFile.sink().buffer().use { sink ->
+                        it.body?.source()?.use { source ->
+                            val sinkBuffer: Buffer = sink.buffer
+                            val bufferSize = 8 * 1024
 
-                    sink.flush()
+                            while (source.read(sinkBuffer, bufferSize.toLong()) != -1L) sink.emit()
+
+                            sink.flush()
+                        }
+                    }
+                } catch (e: IOException) {
+                    destFile.delete()
+                    throw e
                 }
             }
         }
@@ -116,6 +132,30 @@ class OkHttpSkraperClient(
     }
 
     companion object {
+        @JvmStatic
+        fun buildClient(config: SkraperClientConfig): OkHttpClient {
+            val builder = OkHttpClient
+                .Builder()
+                .followRedirects(config.followRedirects)
+                .followSslRedirects(config.followRedirects)
+                .connectTimeout(config.connectTimeout)
+                .readTimeout(config.readTimeout)
+
+            config.proxy?.let { proxy ->
+                builder.proxy(proxy.toJavaProxy())
+                if (proxy.type == ProxyType.HTTP && proxy.username != null) {
+                    val credentials = Credentials.basic(proxy.username, proxy.password.orEmpty())
+                    builder.proxyAuthenticator { _, response ->
+                        // already tried these credentials: give up instead of looping
+                        if (response.request.header("Proxy-Authorization") != null) return@proxyAuthenticator null
+                        response.request.newBuilder().header("Proxy-Authorization", credentials).build()
+                    }
+                }
+            }
+
+            return builder.build()
+        }
+
         @JvmStatic
         val DEFAULT_CLIENT: OkHttpClient = OkHttpClient
             .Builder()

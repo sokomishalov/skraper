@@ -24,13 +24,17 @@ import java.time.Instant
  * @property publishedAt publish timestamp
  * @property statistics page stats
  * @property media post media items
+ * @property url canonical post url
+ * @property author post author
  */
-data class Post(
+data class Post @JvmOverloads constructor(
     val id: String,
     val text: String? = "",
     val publishedAt: Instant? = null,
     val statistics: PostStatistics = PostStatistics(),
-    val media: List<Media> = emptyList()
+    val media: List<Media> = emptyList(),
+    val url: String? = null,
+    val author: Author? = null
 )
 
 

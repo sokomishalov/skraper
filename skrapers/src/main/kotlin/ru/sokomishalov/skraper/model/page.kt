@@ -23,14 +23,16 @@ package ru.sokomishalov.skraper.model
  * @property statistics page stats
  * @property avatar avatar image
  * @property cover cover image
+ * @property url canonical page url
  */
-data class PageInfo(
+data class PageInfo @JvmOverloads constructor(
     val nick: String? = null,
     val name: String? = nick,
     val description: String? = null,
     val statistics: PageStatistics? = null,
     val avatar: Image? = null,
-    val cover: Image? = null
+    val cover: Image? = null,
+    val url: String? = null
 )
 
 

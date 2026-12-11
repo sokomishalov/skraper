@@ -20,6 +20,7 @@ import io.netty.handler.ssl.util.InsecureTrustManagerFactory
 import org.springframework.http.client.reactive.ReactorClientHttpConnector
 import reactor.netty.http.client.HttpClient
 import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.client.SkraperClientTck
 import ru.sokomishalov.skraper.client.spring.SpringReactiveSkraperClient.Companion.DEFAULT_CLIENT
 
@@ -46,4 +47,6 @@ class SpringReactiveSkraperClientTest : SkraperClientTck() {
             ))
             .build()
     )
+
+    override fun clientWith(config: SkraperClientConfig): SkraperClient = SpringReactiveSkraperClient(config)
 }

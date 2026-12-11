@@ -21,13 +21,18 @@ package ru.sokomishalov.skraper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import ru.sokomishalov.skraper.client.HttpRequest
+import ru.sokomishalov.skraper.client.RetryingSkraperClient
 import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.client.SkraperClientConfig
+import ru.sokomishalov.skraper.client.jdk.JdkSkraperClient
 import ru.sokomishalov.skraper.client.jdk.DefaultBlockingSkraperClient
 import ru.sokomishalov.skraper.client.ktor.KtorSkraperClient
 import ru.sokomishalov.skraper.client.okhttp.OkHttpSkraperClient
 import ru.sokomishalov.skraper.client.spring.SpringReactiveSkraperClient
 import ru.sokomishalov.skraper.internal.ffmpeg.FfmpegCliRunner
+import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
 import ru.sokomishalov.skraper.internal.ffmpeg.FfmpegRunner
+import ru.sokomishalov.skraper.internal.ffmpeg.buildFfmpegCommand
 import ru.sokomishalov.skraper.internal.net.path
 import ru.sokomishalov.skraper.model.*
 import ru.sokomishalov.skraper.provider.coub.CoubSkraper
@@ -53,9 +58,66 @@ import java.util.*
 
 object Skrapers {
 
+    @Volatile
     var client: SkraperClient = initClient()
+
+    @Volatile
     var providers: List<Skraper> = initSkrapers()
+
+    @Volatile
     var ffmpegRunner: FfmpegRunner = initFfmpegRunner()
+
+    /**
+     * Config of the current [client] as set by [configure]; the default config until then.
+     * Also gives `Skrapers.download` the proxy for ffmpeg.
+     */
+    @Volatile
+    var clientConfig: SkraperClientConfig = SkraperClientConfig()
+        internal set
+
+    /**
+     * Rebuilds [client] with [config] and wraps it in [RetryingSkraperClient], then rebuilds [providers] so they use the new client.
+     *
+     * The client type is the one picked automatically at startup (SPI client, else Ktor, OkHttp, Spring WebClient, JDK - first on the classpath).
+     * It fails fast and changes nothing when that client cannot honour [config]:
+     * - Ktor and Spring throw [UnsupportedOperationException] for a SOCKS proxy, Ktor also for proxy credentials.
+     *   [OkHttpSkraperClient] and the JDK client support every option; set [client] yourself to pick one.
+     * - an SPI-provided [SkraperClient] cannot take a config: [IllegalStateException] unless [config] is the default one
+     *   (then the SPI client is only wrapped with retries).
+     *
+     * A [client] or [providers] list assigned by hand is replaced. Calling it again rebuilds from scratch (no double wrapping).
+     *
+     * @param config proxy, timeouts and redirect policy
+     * @param retries max attempts per request (1 = no retries)
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun configure(config: SkraperClientConfig, retries: Int = 3) {
+        val newClient = buildConfiguredClient(config, retries)
+        synchronized(this) {
+            clientConfig = config
+            client = newClient
+            providers = initSkrapers()
+        }
+    }
+
+    internal fun buildConfiguredClient(
+        config: SkraperClientConfig,
+        retries: Int,
+        spiClient: SkraperClient? = spi<SkraperClient>().firstOrNull()
+    ): SkraperClient {
+        require(retries >= 1) { "retries must be >= 1, was $retries" }
+        val delegate = when {
+            spiClient != null -> spiClient.also {
+                check(config == SkraperClientConfig()) {
+                    "Skrapers.configure cannot apply SkraperClientConfig to custom client ${it.javaClass.name}; configure it yourself"
+                }
+            }
+
+            else -> autoDetectedClient(config)
+        }
+        return RetryingSkraperClient(delegate = delegate, maxAttempts = retries)
+    }
 
     /**
      * @return list of all available skrapers
@@ -77,7 +139,11 @@ object Skrapers {
      * @return flow of posts
      */
     fun getPosts(url: String): Flow<Post> {
-        return findSuitable(url)?.getPosts(url.path) ?: emptyFlow()
+        return when (val skraper = findSuitable(url)) {
+            null -> emptyFlow()
+            is UrlSkraper -> skraper.getPostsByUrl(url)
+            else -> skraper.getPosts(url.path)
+        }
     }
 
     /**
@@ -85,7 +151,11 @@ object Skrapers {
      * @return page info
      */
     suspend fun getPageInfo(url: String): PageInfo? {
-        return findSuitable(url)?.getPageInfo(url.path)
+        return when (val skraper = findSuitable(url)) {
+            null -> null
+            is UrlSkraper -> skraper.getPageInfoByUrl(url)
+            else -> skraper.getPageInfo(url.path)
+        }
     }
 
     /**
@@ -127,11 +197,13 @@ object Skrapers {
      * @param media item to download
      * @param destDir destination directory for media
      * @param filename custom destination file name without extension
+     * @param headers extra request headers (e.g. `User-Agent`, `Referer`) for the media request; ffmpeg gets them via `-headers`
      */
     suspend fun download(
         media: Media,
         destDir: File,
-        filename: String = media.extractFileNameWithoutExtension()
+        filename: String = media.extractFileNameWithoutExtension(),
+        headers: Map<String, String> = emptyMap()
     ): File {
         val resolved = resolve(media)
         val extension = resolved.extractFileExtension()
@@ -144,7 +216,13 @@ object Skrapers {
             // m3u8 download and convert to mp4 with ffmpeg
             "m3u8" -> {
                 val destFileMp4Path = destFile.absolutePath.replace("m3u8", "mp4")
-                val cmd = "-i ${resolved.url} -c copy -bsf:a aac_adtstoasc $destFileMp4Path"
+                val cmd = buildFfmpegCommand(
+                    input = resolved.url,
+                    output = destFileMp4Path,
+                    extra = listOf("-c", "copy", "-bsf:a", "aac_adtstoasc"),
+                    proxy = clientConfig.proxy,
+                    headers = headers
+                )
 
                 ffmpegRunner.run(cmd)
 
@@ -154,7 +232,13 @@ object Skrapers {
             // webm download and convert to mp4 with ffmpeg
             "webm" -> {
                 val destFileMp4Path = destFile.absolutePath.replace("webm", "mp4")
-                val cmd = "-i ${resolved.url} -strict experimental $destFileMp4Path"
+                val cmd = buildFfmpegCommand(
+                    input = resolved.url,
+                    output = destFileMp4Path,
+                    extra = listOf("-strict", "experimental"),
+                    proxy = clientConfig.proxy,
+                    headers = headers
+                )
 
                 ffmpegRunner.run(cmd)
 
@@ -163,7 +247,8 @@ object Skrapers {
 
             // otherwise try to download as is
             else -> {
-                client.download(HttpRequest(url = resolved.url), destFile = destFile)
+                val requestHeaders = DEFAULT_HEADERS.filterKeys { default -> headers.keys.none { it.equals(default, ignoreCase = true) } } + headers
+                client.download(HttpRequest(url = resolved.url, headers = requestHeaders), destFile = destFile)
                 destFile
             }
         }
@@ -209,20 +294,25 @@ object Skrapers {
             VimeoSkraper(client),
             OdnoklassnikiSkraper(client),
             CoubSkraper(client),
+            // new host-specific providers go here; MastodonSkraper and RssSkraper (domain-less, shape-based supports()) must stay the LAST two
         )
 
         return spiSkrapers + knownSkrapers
     }
 
     private fun initClient(): SkraperClient {
-        val spiClient = spi<SkraperClient>().firstOrNull()
+        return spi<SkraperClient>().firstOrNull() ?: autoDetectedClient(config = null)
+    }
 
+    /**
+     * @param config null keeps the no-arg constructors used before [configure] existed
+     */
+    private fun autoDetectedClient(config: SkraperClientConfig?): SkraperClient {
         return when {
-            spiClient != null -> spiClient
-            classPathCheck("io.ktor.client.HttpClient") -> KtorSkraperClient()
-            classPathCheck("okhttp3.OkHttpClient") -> OkHttpSkraperClient()
-            classPathCheck("org.springframework.web.reactive.function.client.WebClient", "org.springframework.context.SmartLifecycle", "kotlinx.coroutines.reactor.ReactorContext") -> SpringReactiveSkraperClient()
-            else -> DefaultBlockingSkraperClient
+            classPathCheck("io.ktor.client.HttpClient") -> config?.let { KtorSkraperClient(it) } ?: KtorSkraperClient()
+            classPathCheck("okhttp3.OkHttpClient") -> config?.let { OkHttpSkraperClient(it) } ?: OkHttpSkraperClient()
+            classPathCheck("org.springframework.web.reactive.function.client.WebClient", "org.springframework.context.SmartLifecycle", "kotlinx.coroutines.reactor.ReactorContext") -> config?.let { SpringReactiveSkraperClient(it) } ?: SpringReactiveSkraperClient()
+            else -> config?.let { JdkSkraperClient(it) } ?: DefaultBlockingSkraperClient
         }
     }
 

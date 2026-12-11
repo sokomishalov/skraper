@@ -18,10 +18,11 @@
 package ru.sokomishalov.skraper.client
 
 /**
- * @author sokomishalov
+ * @property cookies name to value of every `Set-Cookie` header of the response, attributes dropped
  */
 data class HttpResponse @JvmOverloads constructor(
     val status: Int = 200,
     val headers: Map<String, String> = emptyMap(),
-    val body: ByteArray? = null
+    val body: ByteArray? = null,
+    val cookies: Map<String, String> = emptyMap()
 )

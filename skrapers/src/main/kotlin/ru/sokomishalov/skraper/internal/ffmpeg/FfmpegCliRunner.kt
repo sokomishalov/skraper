@@ -25,6 +25,11 @@ import java.time.Duration
 
 
 /**
+ * Runs the `ffmpeg` binary from `PATH`.
+ *
+ * `cmd` is split into arguments on whitespace; double-quoted parts stay one argument (see [splitFfmpegArgs]),
+ * so values with spaces, such as `-headers`, survive.
+ *
  * @author sokomishalov
  */
 open class FfmpegCliRunner @JvmOverloads constructor(
@@ -38,7 +43,7 @@ open class FfmpegCliRunner @JvmOverloads constructor(
 
     override suspend fun run(cmd: String): Int {
         return runCatching {
-            with(Runtime.getRuntime().exec("ffmpeg $cmd")) {
+            with(ProcessBuilder(listOf("ffmpeg") + splitFfmpegArgs(cmd)).start()) {
                 await()
                 exitValue()
             }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Sample Feed</title>
+    <link>https://example.com/</link>
+    <description>Sample description</description>
+    <image><url>https://example.com/logo.png</url><title>Sample Feed</title></image>
+    <item>
+      <title>First post</title>
+      <link>https://example.com/1</link>
+      <guid>post-1</guid>
+      <pubDate>Tue, 10 Jun 2025 04:00:00 GMT</pubDate>
+      <dc:creator>Alice</dc:creator>
+      <description>short</description>
+      <content:encoded><![CDATA[<p>Hello <b>world</b></p><p>Second</p>]]></content:encoded>
+      <enclosure url="https://example.com/a.jpg" type="image/jpeg" length="1"/>
+    </item>
+    <item>
+      <title>Second post</title>
+      <link>https://example.com/2</link>
+      <pubDate>Wed, 1 Jan 2025 10:00 GMT</pubDate>
+      <description>plain &lt;i&gt;desc&lt;/i&gt;</description>
+      <enclosure url="https://example.com/v.mp4" type="video/mp4"/>
+    </item>
+  </channel>
+</rss>

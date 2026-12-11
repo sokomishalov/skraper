@@ -23,9 +23,11 @@ import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import ru.sokomishalov.skraper.client.HttpMethodType.POST
 import ru.sokomishalov.skraper.internal.serialization.getString
+import java.io.IOException
 import java.nio.file.Files
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.text.Charsets.UTF_8
@@ -34,6 +36,8 @@ import kotlin.text.Charsets.UTF_8
 abstract class SkraperClientTck {
 
     protected abstract val client: SkraperClient
+
+    protected abstract fun clientWith(config: SkraperClientConfig): SkraperClient
 
     @Test
     fun `Fetch byte array`() = runBlocking {
@@ -99,5 +103,30 @@ abstract class SkraperClientTck {
 
         assertTrue { tempFile.exists() }
         assertTrue("Downloaded file should not be empty") { tempFile.length() > 0 }
+    }
+
+    @Test
+    fun `Cookies are parsed`() = runBlocking {
+        val resp = client.request(HttpRequest("https://httpbin.org/response-headers?Set-Cookie=a%3D1&Set-Cookie=b%3D2"))
+
+        assertEquals(mapOf("a" to "1", "b" to "2"), resp.cookies)
+    }
+
+    @Test
+    fun `Download fails on 404`() = runBlocking<Unit> {
+        val tmp = Files.createTempFile("test-404", ".bin").toFile().apply { deleteOnExit() }
+
+        assertFailsWith<IOException> { client.download(HttpRequest("https://httpbin.org/status/404"), tmp) }
+        assertTrue { !tmp.exists() || tmp.length() == 0L }
+    }
+
+    @Test
+    fun `Unreachable proxy is used`() = runBlocking<Unit> {
+        val proxied = clientWith(SkraperClientConfig(proxy = ProxyConfig(host = "127.0.0.1", port = 1)))
+
+        val error = assertFails { proxied.request(HttpRequest("https://example.com")) }
+
+        // the connection to the proxy (port 1) is refused, not a response from example.com
+        assertTrue("Expected an IO failure, got $error") { generateSequence<Throwable>(error) { it.cause }.any { it is IOException } }
     }
 }

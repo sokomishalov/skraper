@@ -16,6 +16,7 @@
 package ru.sokomishalov.skraper.client.okhttp
 
 import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.client.SkraperClientTck
 
 
@@ -24,4 +25,5 @@ import ru.sokomishalov.skraper.client.SkraperClientTck
  */
 class OkHttpSkraperClientTest : SkraperClientTck() {
     override val client: SkraperClient = OkHttpSkraperClient()
+    override fun clientWith(config: SkraperClientConfig): SkraperClient = OkHttpSkraperClient(config)
 }

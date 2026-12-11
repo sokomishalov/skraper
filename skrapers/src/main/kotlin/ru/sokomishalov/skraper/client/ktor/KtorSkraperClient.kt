@@ -16,6 +16,8 @@
 package ru.sokomishalov.skraper.client.ktor
 
 import io.ktor.client.*
+import io.ktor.client.engine.ProxyBuilder
+import io.ktor.client.engine.http
 import io.ktor.client.plugins.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -29,9 +31,13 @@ import io.ktor.utils.io.*
 import kotlinx.coroutines.flow.flow
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.HttpResponse
+import ru.sokomishalov.skraper.client.HttpStatusException
+import ru.sokomishalov.skraper.client.ProxyType
+import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_CONNECTION_TIMEOUT
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_READ_TIMEOUT
+import ru.sokomishalov.skraper.internal.net.parseSetCookies
 import ru.sokomishalov.skraper.internal.nio.aWrite
 import java.io.File
 import java.nio.ByteBuffer
@@ -41,6 +47,8 @@ class KtorSkraperClient(
     private val client: HttpClient = DEFAULT_CLIENT
 ) : SkraperClient {
 
+    constructor(config: SkraperClientConfig) : this(buildClient(config))
+
     override suspend fun request(request: HttpRequest): HttpResponse {
         return request
             .call()
@@ -48,13 +56,26 @@ class KtorSkraperClient(
                 HttpResponse(
                     status = it.status.value,
                     headers = it.headers.toMap().mapValues { (_, v) -> v.toString() },
-                    body = it.bodyAsChannel().toByteArray()
+                    body = it.bodyAsChannel().toByteArray(),
+                    cookies = parseSetCookies(it.headers.getAll(HttpHeaders.SetCookie).orEmpty())
                 )
             }
     }
 
     override suspend fun download(request: HttpRequest, destFile: File) {
-        val channel = request.call().bodyAsChannel()
+        val response = request.call()
+        if (response.status.value !in 200..299) throw HttpStatusException(response.status.value, request.url)
+
+        val channel = response.bodyAsChannel()
+        try {
+            channel.toBuffers().aWrite(destFile)
+        } catch (e: java.io.IOException) {
+            destFile.delete()
+            throw e
+        }
+    }
+
+    private fun ByteReadChannel.toBuffers() = this.let { channel ->
         flow {
             while (true) {
                 val buf = ByteBuffer.allocate(DEFAULT_BUFFER_SIZE)
@@ -62,7 +83,7 @@ class KtorSkraperClient(
                 buf.flip()
                 if (buf.hasRemaining()) emit(buf)
             }
-        }.aWrite(destFile)
+        }
     }
 
     private suspend fun HttpRequest.call(): KtorHttpResponse {
@@ -80,6 +101,34 @@ class KtorSkraperClient(
 
 
     companion object {
+        /**
+         * Unauthenticated HTTP proxies only: Ktor engines have no SOCKS support and no safe proxy authentication.
+         */
+        @JvmStatic
+        fun buildClient(config: SkraperClientConfig): HttpClient {
+            val proxy = config.proxy
+            if (proxy?.type == ProxyType.SOCKS) {
+                throw UnsupportedOperationException("SOCKS proxy is not supported by KtorSkraperClient, use OkHttpSkraperClient")
+            }
+
+            if (proxy?.username != null) {
+                // Ktor CIO has no proxy authentication of its own: the only way is a request header, which for https
+                // targets is sent on CONNECT and then on to the origin inside the tunnel, leaking the credentials.
+                throw UnsupportedOperationException("Authenticated proxy is not supported by KtorSkraperClient, use OkHttpSkraperClient")
+            }
+
+            return HttpClient {
+                followRedirects = config.followRedirects
+                engine {
+                    if (proxy != null) this.proxy = ProxyBuilder.http("http://${proxy.host}:${proxy.port}")
+                }
+                install(HttpTimeout) {
+                    requestTimeoutMillis = config.readTimeout.toMillis()
+                    connectTimeoutMillis = config.connectTimeout.toMillis()
+                }
+            }
+        }
+
         @JvmStatic
         val DEFAULT_CLIENT: HttpClient = HttpClient {
             followRedirects = true

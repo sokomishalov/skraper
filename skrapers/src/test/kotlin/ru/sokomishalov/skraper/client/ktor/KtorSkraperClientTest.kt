@@ -16,6 +16,7 @@
 package ru.sokomishalov.skraper.client.ktor
 
 import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.client.SkraperClientTck
 
 
@@ -24,4 +25,5 @@ import ru.sokomishalov.skraper.client.SkraperClientTck
  */
 class KtorSkraperClientTest : SkraperClientTck() {
     override val client: SkraperClient = KtorSkraperClient()
+    override fun clientWith(config: SkraperClientConfig): SkraperClient = KtorSkraperClient(config)
 }
