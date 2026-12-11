@@ -22,11 +22,10 @@ import ru.sokomishalov.skraper.client.okhttp.OkHttpSkraperClient
 import ru.sokomishalov.skraper.model.Video
 import ru.sokomishalov.skraper.provider.AbstractSkraperTest
 
-@Disabled("TikTok bot detection strips content; code updated for __UNIVERSAL_DATA_FOR_REHYDRATION__ but requires residential proxies")
 class TikTokSkraperTest : AbstractSkraperTest() {
     override val client: SkraperClient = OkHttpSkraperClient()
     override val skraper = TikTokSkraper(client = client)
-    private val username: String = "khaby.lame"
+    private val username: String = "nasa"
 
     @Test
     fun `Check user posts`() {
@@ -38,11 +37,13 @@ class TikTokSkraperTest : AbstractSkraperTest() {
         assertPageInfo{ skraper.getUserInfo(username = username) }
     }
 
+    @Disabled("Video pages are bot-protected; embed exposes direct playAddr instead")
     @Test
     fun `Check media resolving`() {
         assertMediaResolved(Video("https://www.tiktok.com/@khaby.lame/video/7106204104237829382"))
     }
 
+    @Disabled("Video pages are bot-protected; embed exposes direct playAddr instead")
     @Test
     fun `Check media downloading`() {
         assertMediaDownloaded(Video("https://www.tiktok.com/@khaby.lame/video/7106204104237829382"))
