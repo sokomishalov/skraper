@@ -41,7 +41,7 @@ class TelegramParserTest {
         val first = TelegramParser.parsePosts(channel).first()
 
         assertTrue(first.text.orEmpty().startsWith("AI lets you build an app in minutes."))
-        assertNotNull(first.statistics.views)
+        assertEquals(743_000, first.statistics.views)
         assertNotNull(first.publishedAt)
         assertEquals(1, first.media.size)
         assertTrue(first.media.first() is Image)
@@ -61,10 +61,18 @@ class TelegramParserTest {
     }
 
     @Test
-    fun `compact view counts are not truncated`() {
-        val views = TelegramParser.parsePosts(channel).mapNotNull { it.statistics.views }
+    fun `compact view counts keep their fraction`() {
+        fun views(text: String) = TelegramParser.parsePosts(Jsoup.parse(
+            """<main>
+              <div class="tgme_widget_message" data-post="c/1"></div>
+              <div class="tgme_widget_message" data-post="c/2"></div>
+              <div class="tgme_widget_message" data-post="c/3"><span class="tgme_widget_message_views">$text</span></div>
+            </main>"""
+        ))[0].statistics.views
 
-        assertTrue(views.any { it % 1_000_000 != 0 }, "expected fractional M/K counts, got $views")
+        assertEquals(2_750_000, views("2.75M"))
+        assertEquals(1_200, views("1.2K"))
+        assertEquals(999, views("999"))
     }
 
     @Test

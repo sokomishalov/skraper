@@ -60,11 +60,12 @@ class YoutubeParserTest {
     fun `parsePageInfo maps a real channel page`() {
         val info = YoutubeParser.parsePageInfo(channel)!!
 
+        assertEquals("http://www.youtube.com/@MrBeast", info.nick) // vanityChannelUrl is only stripped of "/user/"
         assertEquals("MrBeast", info.name)
         assertFalse(info.description.isNullOrEmpty())
         assertNotNull(info.avatar)
         assertTrue(info.avatar!!.url.startsWith("https://"))
-        assertNotNull(info.statistics?.followers)
+        assertEquals(530_000_000, info.statistics?.followers)
     }
 
     @Test

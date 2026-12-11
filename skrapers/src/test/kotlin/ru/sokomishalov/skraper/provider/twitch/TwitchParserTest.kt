@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import ru.sokomishalov.skraper.fixture
 import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
 import ru.sokomishalov.skraper.model.Video
+import java.time.Duration
 
 class TwitchParserTest {
 
@@ -35,8 +36,9 @@ class TwitchParserTest {
         assertTrue(first.id.isNotEmpty())
         assertEquals("https://twitch.tv/videos/${first.id}", first.url)
         assertEquals(first.url, first.media.single().url)
-        assertNotNull((first.media.single() as Video).duration)
-        assertNotNull(first.statistics.views)
+        assertEquals("830968609", first.id)
+        assertEquals(Duration.ofSeconds(70070), (first.media.single() as Video).duration)
+        assertEquals(7798993, first.statistics.views)
         assertNotNull(first.publishedAt)
         assertEquals("shroud", first.author?.nick)
         assertEquals("https://twitch.tv/shroud", first.author?.url)
@@ -49,6 +51,8 @@ class TwitchParserTest {
         assertEquals(5, posts.size)
         val first = posts.first()
         assertEquals("3272880457", first.id)
+        assertEquals(47579, first.statistics.views)
+        assertEquals(Duration.ofSeconds(30), (first.media.single() as Video).duration)
         assertEquals("Putaaaaaaaaaa", first.text)
         assertTrue(first.media.single().url.startsWith("https://clips.twitch.tv/embed?clip="))
         assertTrue(first.url.orEmpty().startsWith("https://www.twitch.tv/shroud/clip/"))
@@ -83,7 +87,7 @@ class TwitchParserTest {
 
         assertEquals("Fortnite", info.nick)
         assertEquals("Fortnite", info.name)
-        assertNotNull(info.statistics?.followers)
+        assertEquals(108461157, info.statistics?.followers)
         assertNotNull(info.avatar)
         assertNotNull(info.cover)
     }
