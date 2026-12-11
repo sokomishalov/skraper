@@ -28,6 +28,11 @@ fun VimeoSkraper.getUserPosts(username: String): Flow<Post> {
     return getPosts(path = "/${username}")
 }
 
+fun VimeoSkraper.getChannelPosts(channel: String): Flow<Post> {
+    return getPosts(path = "/channels/${channel}")
+}
+
+@Deprecated("Vimeo categories are no longer available anonymously; always empty. Use getChannelPosts.")
 fun VimeoSkraper.getCategoryPosts(category: String, subCategory: String? = null): Flow<Post> {
     return getPosts(path = "/categories/$category/videos${subCategory?.let { "?subcategory=$it" }.orEmpty()}")
 }

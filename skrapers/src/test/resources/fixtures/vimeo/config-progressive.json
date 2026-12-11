@@ -1,0 +1,72 @@
+{
+ "video": {
+  "id": 76979871,
+  "title": "The New Vimeo Player (You Know, For Videos)",
+  "width": 1280,
+  "height": 720,
+  "duration": 62,
+  "thumbnail_url": "https://i.vimeocdn.com/video/452001751-8216e0571c251a09d7a8387550942d89f7f86f6398f8ed886e639b0dd50d3c90-d",
+  "owner": {
+   "id": 152184,
+   "name": "Vimeo",
+   "img": "https://i.vimeocdn.com/portrait/121863746_60x60?subrect=0%2C0%2C344%2C344&r=cover&sig=54c2fef7b23ff87b9fbff04008bce0bee1125865ef62aa056299edb1cce3e0c4&v=1&region=us",
+   "img_2x": "https://i.vimeocdn.com/portrait/121863746_60x60?subrect=0%2C0%2C344%2C344&r=cover&sig=54c2fef7b23ff87b9fbff04008bce0bee1125865ef62aa056299edb1cce3e0c4&v=1&region=us",
+   "url": "https://vimeo.com/staff",
+   "account_type": "enterprise"
+  }
+ },
+ "request": {
+  "files": {
+   "dash": {},
+   "hls": {
+    "default_cdn": "akfire_interconnect_quic",
+    "cdns": {
+     "akfire_interconnect_quic": {
+      "url": "https://vod-adaptive-ak.vimeocdn.com/exp=1797007572~acl=%2Fccfaa6de-0af0-44cb-a61a-8ecebadb6ad1%2Fpsid%3D4269277afff348e90732c732043b7d931b268b2b1797003972%2F%2A~hmac=cba3db3de8babeba20c392437d772f336a14e34e93101d43e9d87e81adf84359/ccfaa6de-0af0-44cb-a61a-8ecebadb6ad1/psid=4269277afff348e90732c732043b7d931b268b2b1797003972/v2/playlist/drm/cbcs,derivedv2,ccfaa6de-0af0-44cb-a61a-8ecebadb6ad1,ed7ebc7c3bb14eeb8770374ffbd7512b/av/primary/sub/170-de,171-es,140662-en,4678937-fr/playlist.m3u8"
+     },
+     "fastly_skyfire": {
+      "url": "https://skyfire.vimeocdn.com/1797007572-0x8df96a361302dc4f4ef289333d1614b6ecf4317c/ccfaa6de-0af0-44cb-a61a-8ecebadb6ad1/psid=4269277afff348e90732c732043b7d931b268b2b1797003972/v2/playlist/drm/cbcs,derivedv2,ccfaa6de-0af0-44cb-a61a-8ecebadb6ad1,ed7ebc7c3bb14eeb8770374ffbd7512b/av/primary/sub/170-de,171-es,140662-en,4678937-fr/playlist.m3u8"
+     }
+    }
+   },
+   "progressive": [
+    {
+     "profile": "164",
+     "width": 640,
+     "height": 360,
+     "mime": "video/mp4",
+     "fps": 30,
+     "url": "https://vod-progressive.akamaized.net/example/360.mp4",
+     "cdn": "akamai_interconnect",
+     "quality": "360p",
+     "id": "1",
+     "origin": "gcs"
+    },
+    {
+     "profile": "174",
+     "width": 1280,
+     "height": 720,
+     "mime": "video/mp4",
+     "fps": 30,
+     "url": "https://vod-progressive.akamaized.net/example/720.mp4",
+     "cdn": "akamai_interconnect",
+     "quality": "720p",
+     "id": "2",
+     "origin": "gcs"
+    },
+    {
+     "profile": "165",
+     "width": 960,
+     "height": 540,
+     "mime": "video/mp4",
+     "fps": 30,
+     "url": "https://vod-progressive.akamaized.net/example/540.mp4",
+     "cdn": "akamai_interconnect",
+     "quality": "540p",
+     "id": "3",
+     "origin": "gcs"
+    }
+   ]
+  }
+ }
+}

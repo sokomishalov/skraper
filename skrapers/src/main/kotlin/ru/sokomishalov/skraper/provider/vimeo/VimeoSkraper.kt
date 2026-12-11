@@ -15,80 +15,49 @@
  */
 package ru.sokomishalov.skraper.provider.vimeo
 
-import com.fasterxml.jackson.databind.JsonNode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import org.jsoup.nodes.Document
 import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
-import ru.sokomishalov.skraper.client.*
-import ru.sokomishalov.skraper.internal.consts.DEFAULT_POSTS_BATCH
+import ru.sokomishalov.skraper.client.HttpRequest
+import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.client.fetchDocument
+import ru.sokomishalov.skraper.client.fetchJson
+import ru.sokomishalov.skraper.client.fetchString
+import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.jsoup.getMetaPropertyMap
 import ru.sokomishalov.skraper.internal.net.host
-import ru.sokomishalov.skraper.internal.number.div
-import ru.sokomishalov.skraper.internal.serialization.getByPath
-import ru.sokomishalov.skraper.internal.serialization.getInt
-import ru.sokomishalov.skraper.internal.serialization.getLong
-import ru.sokomishalov.skraper.internal.serialization.getString
-import ru.sokomishalov.skraper.model.*
-import java.time.Duration
-import java.time.Instant
-import java.time.ZonedDateTime
+import ru.sokomishalov.skraper.model.Media
+import ru.sokomishalov.skraper.model.PageInfo
+import ru.sokomishalov.skraper.model.Post
+import ru.sokomishalov.skraper.model.Video
+import ru.sokomishalov.skraper.model.buildFullURL
 
+/**
+ * Vimeo via the public RSS feeds (posts), the profile page (info) and the player config (media).
+ *
+ * Supported paths: `/channels/<channel>`, `/<user>`.
+ *
+ * @author sokomishalov
+ */
 open class VimeoSkraper @JvmOverloads constructor(
     override val client: SkraperClient = Skrapers.client
 ) : Skraper {
 
     override fun getPosts(path: String): Flow<Post> = flow {
-        val document = getPage(path)
+        val segments = path.substringBefore('?').trim('/').split('/').filter { it.isNotBlank() }
+        if (segments.firstOrNull() == "categories") return@flow // categories need the api.vimeo.com JWT flow, which is no longer anonymous
+        val isChannel = segments.firstOrNull() == "channels"
+        val owner = (if (isChannel) segments.getOrNull(1) else segments.firstOrNull()) ?: return@flow
+        val feedPath = if (isChannel) "/channels/$owner/videos/rss" else "/$owner/videos/rss"
 
-        val jwt = extractJwt(document) ?: return@flow
-
-        val fetcher: suspend (Int) -> List<JsonNode> = { page ->
-            if (path.removePrefix("/").startsWith("categories")) {
-                val category = path.substringAfter("categories/").substringBefore("/")
-                val subCategory = path.substringAfter("?", missingDelimiterValue = "").takeIf { it.isNotEmpty() }?.substringAfter("subcategory=")?.substringBefore("&")
-                fetchSearchPosts(category, subCategory, jwt, page)
-            } else {
-                val properties = document.getMetaPropertyMap()
-                val userId = (properties["al:ios:url"] ?: properties["al:android:url"])?.substringAfterLast("/").orEmpty()
-                val uri = fetchDefaultSectionUri(userId, jwt)
-                fetchSectionPosts(uri.orEmpty(), jwt, page)
-            }
-        }
-
-        (1..Int.MAX_VALUE).forEach { page ->
-            val rawPosts = fetcher(page)
-
-            if (rawPosts.isEmpty()) return@flow
-
-            emitBatch(rawPosts) {
-                Post(
-                    id = getString("clip.link")?.substringAfterLast("/").orEmpty(),
-                    text = getString("clip.name").orEmpty(),
-                    publishedAt = runCatching { ZonedDateTime.parse(getString("clip.created_time")).toEpochSecond().let { Instant.ofEpochSecond(it) } }.getOrNull(),
-                    media = listOf(Video(
-                        url = getString("clip.link").orEmpty(),
-                        thumbnail = getByPath("clip.pictures.sizes")?.lastOrNull()?.getString("link")?.toImage(),
-                        aspectRatio = getByPath("clip.download")?.lastOrNull()?.let { getInt("width") / getInt("height") },
-                        duration = getLong("clip.duration")?.let { Duration.ofSeconds(it) }
-                    ))
-                )
-            }
-        }
+        val xml = client.fetchString(HttpRequest(url = BASE_URL.buildFullURL(path = feedPath), headers = BROWSER_HEADERS)) ?: return@flow
+        emitBatch(VimeoParser.parsePosts(xml, username = owner.takeUnless { isChannel })) { this }
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
-        val document = getPage(path)
-        val properties = document.getMetaPropertyMap()
-
-        return PageInfo(
-            nick = properties["og:url"]?.substringAfterLast("/"),
-            name = properties["og:title"],
-            description = properties["og:description"].orEmpty(),
-            avatar = properties["og:image"]?.toImage(),
-        )
+        val document = client.fetchDocument(HttpRequest(url = BASE_URL.buildFullURL(path = path), headers = BROWSER_HEADERS))
+        return VimeoParser.parsePageInfo(document)
     }
 
     override fun supports(url: String): Boolean {
@@ -98,84 +67,25 @@ open class VimeoSkraper @JvmOverloads constructor(
     override suspend fun resolve(media: Media): Media {
         return when (media) {
             is Video -> {
-                val videoId = media.url.substringAfterLast("/").substringBefore("?")
-                val videoConfigUrl = "$PLAYER_BASE_URL/video/$videoId/config"
-                val configJson = client.fetchJson(HttpRequest(videoConfigUrl)) ?: return media
-
-                with(configJson) {
-                    media.copy(
-                        url = getByPath("request.files.progressive")?.lastOrNull()?.getString("url") ?: media.url,
-                        thumbnail = media.thumbnail ?: getString("video.thumbs.base")?.toImage(),
-                        duration = media.duration ?: getLong("video.duration")?.let { Duration.ofSeconds(it) },
-                        aspectRatio = media.aspectRatio ?: (getInt("video.width") / getInt("video.height")),
-                    )
-                }
+                val videoId = media.url.substringBefore("?").trimEnd('/').substringAfterLast("/")
+                val config = client.fetchJson(HttpRequest(
+                    url = "$PLAYER_BASE_URL/video/$videoId/config",
+                    headers = BROWSER_HEADERS + mapOf("Referer" to "$BASE_URL/")
+                )) ?: return media
+                VimeoParser.resolveVideo(media, config)
             }
 
             else -> media
         }
     }
 
-    private suspend fun getPage(path: String): Document? = client.fetchDocument(
-        request = HttpRequest(url = BASE_URL.buildFullURL(path = path))
-    )
-
-    private fun extractJwt(document: Document?): String? {
-        val html = document?.html().orEmpty()
-        return "\"jwt\"\\s*:\\s*\"([^\"]+)\"".toRegex().find(html)?.groupValues?.get(1)
-    }
-
-    private suspend fun fetchDefaultSectionUri(userId: String, jwt: String): String? {
-        return client.fetchJson(HttpRequest(
-            url = API_BASE_URL.buildFullURL(path = "/users/${userId}/profile_sections"),
-            headers = mapOf("Authorization" to "jwt $jwt")
-        ))?.getString("data.0.uri")
-    }
-
-    private suspend fun fetchSectionPosts(uri: String, jwt: String, page: Int): List<JsonNode> {
-        return client.fetchJson(HttpRequest(
-            url = API_BASE_URL.buildFullURL(
-                path = "$uri/videos",
-                queryParams = mapOf(
-                    "page" to page,
-                    "per_page" to DEFAULT_POSTS_BATCH
-                )
-            ),
-            headers = mapOf(
-                "Authorization" to "jwt $jwt",
-                "Content-Type" to "application/json"
-            )
-        ))?.getByPath("data")?.toList().orEmpty()
-    }
-
-    private suspend fun fetchSearchPosts(category: String, subCategory: String?, jwt: String, page: Int): List<JsonNode> {
-        return client.fetchJson(HttpRequest(
-            url = API_BASE_URL.buildFullURL(
-                path = "/search",
-                queryParams = mapOf(
-                    "page" to page,
-                    "per_page" to DEFAULT_POSTS_BATCH,
-                    "direction" to "desc",
-                    "_video_override" to "true",
-                    "c" to "b",
-                    "query" to "",
-                    "filter_type" to "clip",
-                    "filter_category" to category,
-                ) + when {
-                    subCategory != null -> mapOf("filter_subcategory" to subCategory)
-                    else -> emptyMap()
-                }
-            ),
-            headers = mapOf(
-                "Authorization" to "jwt $jwt",
-                "Content-Type" to "application/json"
-            )
-        ))?.getByPath("data")?.toList().orEmpty()
-    }
-
     companion object {
         const val BASE_URL: String = "https://vimeo.com"
-        const val API_BASE_URL: String = "https://api.vimeo.com/"
         const val PLAYER_BASE_URL: String = "https://player.vimeo.com"
+
+        private val BROWSER_HEADERS = DEFAULT_HEADERS + mapOf(
+            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Upgrade-Insecure-Requests" to "1",
+        )
     }
 }
