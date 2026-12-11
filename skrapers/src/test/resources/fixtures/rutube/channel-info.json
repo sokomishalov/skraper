@@ -1,0 +1,29 @@
+{
+ "id": 39792510,
+ "name": "Все для программистов",
+ "description": "Канал с обучающими видео по программированию",
+ "is_official": false,
+ "video_count": 28,
+ "hits": 11844,
+ "appearance": {
+  "bgcolor": "",
+  "image": "https://pic.rtbcdn.ru/userappearance/58/b7/58b7ea14b162361cd50af308fbb9e8c7.jpeg",
+  "default_image": "https://pic.rtbcdn.ru/genericimage/0c/3a/0c3a767133f1b56617f5ad71f3d68002.jpg",
+  "cover_image": "https://pic.rtbcdn.ru/userappearance/58/b7/58b7ea14b162361cd50af308fbb9e8c7.jpeg",
+  "avatar_image": "https://pic.rtbcdn.ru/user/0f/79/0f79b6f7b13d578cb8a88bbb7d3c2fd9.jpg",
+  "donations": [],
+  "kind_sign_for_user": false,
+  "is_reborn_channel": false,
+  "default_video_description": "",
+  "is_ten_thousand": null,
+  "is_ten_thousand_url": null,
+  "is_channel_donate_allowed": false,
+  "is_livestream_donate_allowed": false,
+  "short_url": "",
+  "channel_type": "user"
+ },
+ "subscribers_count": 263,
+ "avatar_url": "https://pic.rtbcdn.ru/user/0f/79/0f79b6f7b13d578cb8a88bbb7d3c2fd9.jpg",
+ "date_joined": "2024-08-07T18:17:12",
+ "last_update_ts": "2024-08-07T18:17:12"
+}
