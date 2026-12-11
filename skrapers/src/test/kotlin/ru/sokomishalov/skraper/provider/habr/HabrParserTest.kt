@@ -123,6 +123,7 @@ class HabrParserTest {
         assertTrue(skraper.supports("https://habr.com/ru/users/aio350/articles/"))
         assertFalse(skraper.supports("https://habr.com/ru/rss/hubs/kotlin/articles/?fl=ru"))
         assertFalse(skraper.supports("https://habr.com/ru/rss/users/aio350/publications/articles/"))
+        assertFalse(skraper.supports("https://habr.com/ru/rss"))
         assertFalse(skraper.supports("https://example.com/ru/hubs/kotlin/articles/"))
     }
 }

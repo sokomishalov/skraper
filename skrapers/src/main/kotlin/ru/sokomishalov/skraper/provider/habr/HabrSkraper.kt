@@ -64,7 +64,7 @@ open class HabrSkraper @JvmOverloads constructor(
 
     override fun supports(url: String): Boolean {
         val host = runCatching { url.host }.getOrNull() ?: return false
-        return (host == "habr.com" || host == "www.habr.com") && "/rss/" !in url.substringBefore('?')
+        return (host == "habr.com" || host == "www.habr.com") && "rss" !in url.substringBefore('?').substringAfter("://").split('/').drop(1)
     }
 
     override suspend fun resolve(media: Media): Media = media
