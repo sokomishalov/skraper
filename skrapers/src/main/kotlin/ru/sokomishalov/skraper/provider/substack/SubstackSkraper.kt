@@ -38,10 +38,12 @@ import ru.sokomishalov.skraper.model.buildFullURL
  * [supports] recognises `*.substack.com` and `substack.com/@handle` only: a custom domain cannot be told apart
  * by host, so it is not picked by [Skrapers.findSuitable]; reach it through [getPostsByUrl] or the extensions.
  *
+ * @param baseUrl publication url (e.g. \`https://www.astralcodexten.com\`) the path-based [getPosts] / [getPageInfo] resolve against
  * @author sokomishalov
  */
 open class SubstackSkraper @JvmOverloads constructor(
-    override val client: SkraperClient = Skrapers.client
+    override val client: SkraperClient = Skrapers.client,
+    private val baseUrl: String = ""
 ) : UrlSkraper {
 
     override fun getPosts(path: String): Flow<Post> = getPostsByUrl(absolute(path))
@@ -51,6 +53,7 @@ open class SubstackSkraper @JvmOverloads constructor(
     override fun getPostsByUrl(url: String): Flow<Post> = flow {
         val base = resolvePublicationUrl(url) ?: return@flow
         var cursor: String? = null
+        val seen = mutableSetOf<String>()
         do {
             val requestUrl = base.buildFullURL(
                 path = "/api/v1/archive",
@@ -60,7 +63,7 @@ open class SubstackSkraper @JvmOverloads constructor(
             val posts = SubstackParser.parseArchive(json)
             emitBatch(posts) { this }
             cursor = SubstackParser.parseNextCursor(json)
-        } while (posts.isNotEmpty() && cursor != null)
+        } while (posts.isNotEmpty() && cursor != null && seen.add(cursor))
     }
 
     override suspend fun getPageInfoByUrl(url: String): PageInfo? {
@@ -89,7 +92,13 @@ open class SubstackSkraper @JvmOverloads constructor(
 
     private fun profileApiUrl(handle: String): String = "${SubstackParser.WEB_URL}/api/v1/user/$handle/public_profile"
 
-    private fun absolute(path: String): String = if (path.startsWith("http")) path else SubstackParser.publicationUrl(path)
+    /** Full urls stay as is, \`@handle\` maps to the profile, other paths resolve against [baseUrl] (else a publication name). */
+    internal fun absolute(path: String): String = when {
+        "://" in path -> path
+        path.startsWith("@") -> SubstackParser.profileUrl(path.drop(1))
+        baseUrl.isNotBlank() -> baseUrl.trimEnd('/') + "/" + path.trimStart('/')
+        else -> SubstackParser.publicationUrl(path)
+    }
 
     companion object {
         private const val PAGE_SIZE: Int = 25

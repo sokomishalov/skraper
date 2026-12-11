@@ -92,7 +92,7 @@ internal object SubstackParser {
 
     /** A bare name becomes `https://name.substack.com`; a full url is reduced to its origin. */
     fun publicationUrl(publication: String): String {
-        return if (publication.startsWith("http")) origin(publication) else "https://${publication.trim('/')}.substack.com"
+        return if ("://" in publication) origin(publication) else "https://${publication.trim('/')}.substack.com"
     }
 
     fun profileUrl(handle: String): String = "$WEB_URL/@$handle"
