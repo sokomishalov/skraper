@@ -87,7 +87,7 @@ class FfmpegCliRunnerTest {
 
     @Test
     fun `timeout kills the process`() = runBlocking {
-        val script = fakeFfmpeg("sleep 30")
+        val script = fakeFfmpeg("exec sleep 30")
 
         val started = System.nanoTime()
         val result = runner(script, timeout = Duration.ofMillis(300)).execute("-i in out")
@@ -99,7 +99,7 @@ class FfmpegCliRunnerTest {
 
     @Test
     fun `cancellation kills the process and is rethrown`() = runBlocking {
-        val script = fakeFfmpeg("sleep 30")
+        val script = fakeFfmpeg("exec sleep 30")
         val r = runner(script)
 
         val job = async { r.run("-i in out") }
@@ -112,7 +112,7 @@ class FfmpegCliRunnerTest {
 
     @Test
     fun `cancellation right after start still kills the process`() = runBlocking {
-        val script = fakeFfmpeg("sleep 30")
+        val script = fakeFfmpeg("exec sleep 30")
         var started: Process? = null
         val job = launch {
             val self = coroutineContext.job

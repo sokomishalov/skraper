@@ -213,7 +213,7 @@ object Skrapers {
     /**
      * Downloads media
      *
-     * The file is always created directly in [destDir]: [filename] is sanitized (chars other than Unicode letters/digits and `._-` become `_`,
+     * The file is always created directly in [destDir]: [filename] is sanitized (chars other than Unicode letters, combining marks, digits and `._-` become `_`, the name is capped at 200 UTF-8 bytes,
      * `.`/`..`/empty become `media`) and the extension from the media url is kept only when it is 1-8 letters/digits,
      * else a per-type default is used (png, mp4, mp3, bin). HLS (`m3u8`) and `webm` media are converted to mp4 by [ffmpegRunner].
      *
