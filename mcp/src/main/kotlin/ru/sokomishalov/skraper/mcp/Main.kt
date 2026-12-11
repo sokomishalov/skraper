@@ -1,0 +1,99 @@
+/*
+ * Copyright (c) 2019-present Mikhael Sokolov
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+@file:JvmName("Main")
+
+package ru.sokomishalov.skraper.mcp
+
+import io.modelcontextprotocol.kotlin.sdk.server.Server
+import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
+import io.modelcontextprotocol.kotlin.sdk.server.StdioServerTransport
+import io.modelcontextprotocol.kotlin.sdk.types.Implementation
+import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
+import kotlinx.io.asSink
+import kotlinx.io.asSource
+import kotlinx.io.buffered
+import ru.sokomishalov.skraper.Skrapers
+import ru.sokomishalov.skraper.client.ProxyConfig
+import ru.sokomishalov.skraper.client.SkraperClientConfig
+import java.io.FileDescriptor
+import java.io.FileOutputStream
+import java.time.Duration
+import kotlin.system.exitProcess
+
+internal const val PROXY_ENV = "SKRAPER_PROXY"
+internal const val TIMEOUT_ENV = "SKRAPER_TIMEOUT_SECONDS"
+
+/**
+ * MCP server over stdio: JSON-RPC on stdin/stdout, logs on stderr.
+ *
+ * Config via env: [PROXY_ENV] (`scheme://[user:password@]host:port`, http(s) or socks5) and [TIMEOUT_ENV] (connect and read timeout).
+ */
+fun main() {
+    // stdout belongs to the MCP transport; anything else printing to System.out (e.g. the ffmpeg check in skrapers) goes to stderr
+    val mcpOut = FileOutputStream(FileDescriptor.out)
+    System.setOut(System.err)
+
+    val config = try {
+        clientConfigFromEnv(System.getenv())
+    } catch (e: IllegalArgumentException) {
+        System.err.println("skraper-mcp: ${e.message}")
+        exitProcess(2)
+    }
+    // the module has okhttp and no ktor client on the classpath, so the auto-detected client is OkHttp: supports authenticated and SOCKS proxies
+    Skrapers.configure(config)
+
+    val transport = StdioServerTransport(System.`in`.asSource().buffered(), mcpOut.asSink().buffered())
+    runBlocking {
+        val session = buildServer().createSession(transport)
+        val closed = CompletableDeferred<Unit>()
+        session.onClose { closed.complete(Unit) }
+        closed.await()
+    }
+    // OkHttp dispatcher threads are non-daemon and idle for up to a minute: exit as soon as the client closes stdin
+    exitProcess(0)
+}
+
+internal fun buildServer(): Server = Server(
+    serverInfo = Implementation(name = "skraper", version = SkraperTools.javaClass.`package`?.implementationVersion ?: "dev"),
+    options = ServerOptions(capabilities = ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
+    instructions = "Scrapes public posts, page info and media from social networks and sites by URL, without login. " +
+            "Call list_providers to see supported sources, get_posts / get_page_info with a page URL, resolve_media / download_media for media URLs from posts.",
+).also(SkraperTools::register)
+
+/**
+ * Error messages never contain the proxy value because it may hold a password.
+ */
+internal fun clientConfigFromEnv(env: Map<String, String>): SkraperClientConfig {
+    val defaults = SkraperClientConfig()
+    val proxy = env[PROXY_ENV]?.takeIf { it.isNotBlank() }?.let {
+        try {
+            ProxyConfig.parse(it)
+        } catch (e: IllegalArgumentException) {
+            throw IllegalArgumentException("Invalid $PROXY_ENV: ${e.message}, expected scheme://[user:password@]host:port")
+        }
+    }
+    val timeout = env[TIMEOUT_ENV]?.takeIf { it.isNotBlank() }?.let {
+        val seconds = it.trim().toLongOrNull()?.takeIf { s -> s > 0 } ?: throw IllegalArgumentException("Invalid $TIMEOUT_ENV '$it', expected a positive number of seconds")
+        Duration.ofSeconds(seconds)
+    }
+    return defaults.copy(
+        proxy = proxy,
+        connectTimeout = timeout ?: defaults.connectTimeout,
+        readTimeout = timeout ?: defaults.readTimeout,
+    )
+}
