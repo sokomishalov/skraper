@@ -20,6 +20,7 @@ package ru.sokomishalov.skraper.cli
 import com.github.ajalt.mordant.rendering.TextColors.*
 import com.github.ajalt.mordant.terminal.Terminal
 import com.xenomachina.argparser.ArgParser
+import com.xenomachina.argparser.SystemExitException
 import com.xenomachina.argparser.mainBody
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
@@ -29,9 +30,12 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import me.tongfei.progressbar.ProgressBar
+import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
+import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.model.Post
 import java.io.File
+import java.time.Instant
 import java.time.LocalDateTime.now
 import java.time.format.DateTimeFormatter.ofPattern
 import java.util.*
@@ -39,73 +43,164 @@ import java.util.concurrent.Executors
 import kotlin.system.exitProcess
 import kotlin.text.Charsets.UTF_8
 
-fun main(args: Array<String>) = mainBody(columns = 100) {
-    val parsedArgs = ArgParser(args = args.ifEmpty { arrayOf("--help") }).parseInto(::Args)
+private const val EXIT_FAILURE = 1
+private const val EXIT_BAD_ARGS = 2
 
-    log { "$toolName started" }
-
-    val posts = runBlocking {
-        ProgressBar(t.render(yellow("Fetching posts")), parsedArgs.limit.toLong()).use { pb ->
-            parsedArgs
-                .skraper
-                .getPosts("/${parsedArgs.path.removePrefix("/")}")
-                .take(parsedArgs.limit)
-                .onEach { pb.step() }
-                .toList()
-        }
-    }
-
-    when {
-        parsedArgs.onlyMedia -> posts.persistMedia(parsedArgs)
-        else -> posts.persistMeta(parsedArgs)
-    }
-
-    log { "$toolName finished" }
+/**
+ * Exit codes: 0 success, 1 failure (including any media download failure), 2 bad arguments.
+ * Stdout carries only the requested data when `-o -` is used, everything else goes to stderr.
+ */
+fun main(args: Array<String>) {
+    mainBody(columns = 100) { runCli(args) }
 }
 
-private fun List<Post>.persistMedia(parsedArgs: Args) {
-    val provider = parsedArgs.skraper.provider
-    val requestedPath = parsedArgs.path
+private fun runCli(args: Array<String>): Nothing {
+    val parsedArgs = ArgParser(args = args.ifEmpty { arrayOf("--help") }).parseInto(::Args)
+
+    val request = try {
+        parsedArgs.toRequest()
+    } catch (e: IllegalArgumentException) {
+        throw SystemExitException(e.message ?: "Invalid arguments", EXIT_BAD_ARGS)
+    } catch (e: UnsupportedOperationException) {
+        throw SystemExitException(e.message ?: "Unsupported option", EXIT_BAD_ARGS)
+    } catch (e: IllegalStateException) {
+        throw SystemExitException(e.message ?: "Unsupported option", EXIT_BAD_ARGS)
+    }
+
+    val exitCode = try {
+        log { "$toolName started" }
+        val code = run(request, parsedArgs)
+        log { "$toolName finished" }
+        code
+    } catch (e: Throwable) {
+        log { red("Failed: ${e.message ?: e.toString()}") }
+        EXIT_FAILURE
+    }
+
+    System.out.flush()
+    exitProcess(exitCode)
+}
+
+private class Request(
+    val target: Target,
+    val skraper: Skraper,
+    val since: Instant?,
+)
+
+private fun Args.toRequest(): Request {
+    val since = since?.let { parseSince(it) }
+    val config = SkraperClientConfig(proxy = parseProxyOption(proxy)).let { base ->
+        parseTimeout(timeout)?.let { base.copy(connectTimeout = it, readTimeout = it) } ?: base
+    }
+    require(!(onlyMedia && toStdout)) { "--media-only needs a directory, it cannot be combined with stdout output" }
+    require(!(onlyMedia && info)) { "--media-only cannot be combined with --info" }
+    require(!info || outputType != Serialization.CSV) { "--info does not support csv output, use log, json, xml or yaml" }
+
+    // rebuilds the providers, so targets must be resolved afterwards
+    Skrapers.configure(config)
+
+    val target = resolveTarget(targets[0], targets.getOrNull(1))
+    val skraper = when (target) {
+        is Target.ByProvider -> target.skraper
+        is Target.ByUrl -> requireNotNull(Skrapers.findSuitable(target.url)) { "No skraper supports url ${target.url}" }
+    }
+    return Request(target, skraper, since)
+}
+
+private fun run(request: Request, parsedArgs: Args): Int {
+    return when {
+        parsedArgs.info -> request.persistInfo(parsedArgs)
+        else -> {
+            val posts = request.fetchPosts(parsedArgs)
+            when {
+                parsedArgs.onlyMedia -> request.persistMedia(posts, parsedArgs)
+                else -> request.persistMeta(posts, parsedArgs)
+            }
+        }
+    }
+}
+
+private fun Request.fetchPosts(parsedArgs: Args): List<Post> = runBlocking {
+    ProgressBar(t.render(yellow("Fetching posts")), parsedArgs.limit.toLong()).use { pb ->
+        when (target) {
+            is Target.ByUrl -> Skrapers.getPosts(target.url)
+            is Target.ByProvider -> skraper.getPosts("/${target.path.removePrefix("/")}")
+        }
+            .takeSince(since)
+            .take(parsedArgs.limit)
+            .onEach { pb.step() }
+            .toList()
+    }
+}
+
+private fun Request.persistInfo(parsedArgs: Args): Int {
+    val info = runBlocking {
+        when (target) {
+            is Target.ByUrl -> Skrapers.getPageInfo(target.url)
+            is Target.ByProvider -> skraper.getPageInfo("/${target.path.removePrefix("/")}")
+        }
+    }
+    if (info == null) {
+        log { red("No page info found") }
+        return EXIT_FAILURE
+    }
+    write(parsedArgs.outputType.serializeInfo(info), parsedArgs, suffix = "info")
+    return 0
+}
+
+private fun Request.persistMedia(posts: List<Post>, parsedArgs: Args): Int {
     val root = when {
         parsedArgs.output.isFile -> parsedArgs.output.parentFile.absolutePath
         else -> parsedArgs.output.absolutePath
     }
-    val targetDir = File("${root}/${provider}/${requestedPath}").apply { mkdirs() }
+    val targetDir = File("${root}/${skraper.provider}/${slug()}").apply { mkdirs() }
 
-    ProgressBar(t.render(yellow("Fetching media")), size.toLong()).use { pb ->
-        runBlocking(context = Executors.newFixedThreadPool(parsedArgs.threads).asCoroutineDispatcher()) {
-            flatMap { post ->
-                post.media.mapIndexed { index, media ->
-                    async {
-                        runCatching {
-                            Skrapers.download(
-                                media = media,
-                                destDir = targetDir,
-                                filename = when (post.media.size) {
-                                    1 -> post.id
-                                    else -> "${post.id}_${index + 1}"
-                                }
-                            )
-                        }.onSuccess { path ->
-                            log { "${media.url} data has been written to ${cyan(path.absolutePath)}" }
-                            pb.step()
-                        }.onFailure { thr ->
-                            log { "Cannot download ${media.url} , Reason: ${red(thr.toString())}" }
+    val executor = Executors.newFixedThreadPool(parsedArgs.threads)
+    try {
+        val results = ProgressBar(t.render(yellow("Fetching media")), posts.sumOf { it.media.size }.toLong()).use { pb ->
+            runBlocking(context = executor.asCoroutineDispatcher()) {
+                posts.flatMap { post ->
+                    post.media.mapIndexed { index, media ->
+                        async {
+                            runCatching {
+                                Skrapers.download(
+                                    media = media,
+                                    destDir = targetDir,
+                                    filename = when (post.media.size) {
+                                        1 -> post.id
+                                        else -> "${post.id}_${index + 1}"
+                                    }
+                                )
+                            }.onSuccess { path ->
+                                log { "${media.url} data has been written to ${cyan(path.absolutePath)}" }
+                                pb.step()
+                            }.onFailure { thr ->
+                                log { "Cannot download ${media.url} , Reason: ${red(thr.toString())}" }
+                            }
                         }
                     }
                 }.awaitAll()
             }
         }
+        val failed = results.count { it.isFailure }
+        if (failed > 0) log { red("$failed of ${results.size} media downloads failed") }
+        return if (failed > 0) EXIT_FAILURE else 0
+    } finally {
+        executor.shutdown()
     }
-
-    exitProcess(1)
 }
 
-private fun List<Post>.persistMeta(parsedArgs: Args) {
-    val provider = parsedArgs.skraper.provider
-    val requestedPath = parsedArgs.path
+private fun Request.persistMeta(posts: List<Post>, parsedArgs: Args): Int {
+    write(with(parsedArgs.outputType) { posts.serialize() }, parsedArgs, suffix = null)
+    return 0
+}
 
-    val content = with(parsedArgs.outputType) { serialize() }
+private fun Request.write(content: String, parsedArgs: Args, suffix: String?) {
+    if (parsedArgs.toStdout) {
+        System.out.write((content + "\n").toByteArray(UTF_8))
+        System.out.flush()
+        return
+    }
 
     val fileToWrite = when {
         parsedArgs.output.isFile -> parsedArgs.output
@@ -113,8 +208,9 @@ private fun List<Post>.persistMeta(parsedArgs: Args) {
             val root = parsedArgs.output.absolutePath
             val now = now().format(ofPattern("ddMMyyyy'_'hhmmss"))
             val ext = parsedArgs.outputType.extension
+            val name = listOfNotNull(slug(), suffix).joinToString("_")
 
-            File("${root}/${provider}/${requestedPath}_${now}.${ext}")
+            File("${root}/${skraper.provider}/${name}_${now}.${ext}")
         }
     }
 
@@ -122,7 +218,17 @@ private fun List<Post>.persistMeta(parsedArgs: Args) {
         .apply { parentFile.mkdirs() }
         .writeText(text = content, charset = UTF_8)
 
+    if (parsedArgs.outputType == Serialization.LOG) println(content)
     log { "Data has been written to ${cyan(fileToWrite.path)}" }
+}
+
+private fun Request.slug(): String = when (target) {
+    is Target.ByProvider -> target.path
+    is Target.ByUrl -> target.url
+        .substringAfter("://")
+        .replace(Regex("[^A-Za-z0-9._-]+"), "_")
+        .trim('_')
+        .take(100)
 }
 
 private fun extractCurrentVersion(): String? {
@@ -135,7 +241,10 @@ private fun extractCurrentVersion(): String? {
 
 private val toolName get() = "${green("Skraper")}${extractCurrentVersion()?.let { " ${magenta(it)}" }.orEmpty()}"
 
-private inline fun log(msg: () -> String) = t.println(msg())
+/**
+ * Logs always go to stderr, so stdout stays clean for data.
+ */
+private inline fun log(msg: () -> String) = t.println(msg(), stderr = true)
 
 @JvmField
 val t = Terminal()
