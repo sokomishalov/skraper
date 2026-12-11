@@ -124,4 +124,19 @@ class TwitterParserTest {
         assertEquals("Making the seemingly impossible, possible. ✨", info.description)
         assertEquals("https://x.com/NASA", info.url)
     }
+
+    @Test
+    fun `parsePageInfo treats explicit JSON nulls as absent`() {
+        val payload = """{\"data\":{\"user_result_by_screen_name\":{\"result\":{\"core\":{\"screen_name\":\"NASA\",\"name\":null},\"profile_bio\":{\"description\":null}}}}}"""
+        val html = Jsoup.parse(
+            "<html><head><meta property=\"og:description\" content=\"From og\"/></head>" +
+                "<body><script>x({value:\"$payload\"})</script></body></html>"
+        )
+
+        val info = TwitterParser.parsePageInfo(html, "NASA")!!
+
+        assertEquals("NASA", info.nick)
+        assertEquals("NASA", info.name)
+        assertEquals("From og", info.description)
+    }
 }

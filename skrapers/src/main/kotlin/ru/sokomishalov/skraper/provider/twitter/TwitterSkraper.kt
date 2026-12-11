@@ -15,19 +15,21 @@
  */
 package ru.sokomishalov.skraper.provider.twitter
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchDocument
-import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.consts.ACCEPT_LANGUAGE_HEADER
 import ru.sokomishalov.skraper.internal.consts.DEFAULT_ACCEPT_LANGUAGE_HEADER
 import ru.sokomishalov.skraper.internal.consts.USER_AGENT_HEADER
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
+import ru.sokomishalov.skraper.internal.jsoup.extractOpenGraphMedia
 import ru.sokomishalov.skraper.internal.net.host
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Media
@@ -61,26 +63,39 @@ open class TwitterSkraper @JvmOverloads constructor(
         return SUPPORTED_HOSTS.any { host == it || host.endsWith(".$it") }
     }
 
+    /** Never throws for an unreachable, deleted, protected or blocked tweet: the media comes back unchanged (spec 7.7). */
     override suspend fun resolve(media: Media): Media {
-        return when {
-            media.url.isTwimg() -> media
-            media is Image -> client.fetchOpenGraphMedia(media, HttpRequest(url = media.url, headers = HEADERS))
-            media is Video -> resolveVideo(media)
-            else -> media
+        if (media.url.isTwimg()) return media
+        return try {
+            when (media) {
+                is Image -> fetchStatusPage(media.url)?.extractOpenGraphMedia(media) ?: media
+                is Video -> resolveVideo(media)
+                else -> media
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            media
         }
     }
 
-    /** Status pages server-render the tweet with its `video_info`; anything else stays unresolved (spec 7.7). */
+    /** Status pages server-render the tweet with its `video_info`. */
     private suspend fun resolveVideo(media: Video): Media {
         val tweetId = media.url.substringAfter("/status/", "").substringBefore('/').substringBefore('?')
         if (tweetId.isBlank()) return media
-        val page = client.fetchDocument(HttpRequest(url = media.url, headers = HEADERS))
-        return TwitterParser.parsePosts(page)
+        return TwitterParser.parsePosts(fetchStatusPage(media.url))
             .firstOrNull { it.id == tweetId }
             ?.media
             ?.filterIsInstance<Video>()
             ?.firstOrNull { it.url.isTwimg() }
             ?: media
+    }
+
+    /** Null on non-2xx: X's error page carries a generic og:image that must not be taken for the tweet's media. */
+    private suspend fun fetchStatusPage(url: String): Document? {
+        val response = client.request(HttpRequest(url = url, headers = HEADERS))
+        if (response.status !in 200..299) return null
+        return response.body?.let { Jsoup.parse(it.toString(Charsets.UTF_8), url) }
     }
 
     private suspend fun fetchPage(path: String): Document? {

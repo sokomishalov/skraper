@@ -23,7 +23,6 @@ import ru.sokomishalov.skraper.internal.parse.unescapeJsString
 import ru.sokomishalov.skraper.internal.serialization.getByPath
 import ru.sokomishalov.skraper.internal.serialization.getInt
 import ru.sokomishalov.skraper.internal.serialization.getLong
-import ru.sokomishalov.skraper.internal.serialization.getString
 import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
 import ru.sokomishalov.skraper.model.Author
 import ru.sokomishalov.skraper.model.Image
@@ -52,7 +51,7 @@ internal object TwitterParser {
         val tweets = ArrayList<JsonNode>()
         relayResults(document).forEach { collectTweets(it, tweets) }
         return tweets
-            .distinctBy { it.getString("rest_id") }
+            .distinctBy { it.str("rest_id") }
             .map { it.toPost(username) }
     }
 
@@ -63,25 +62,25 @@ internal object TwitterParser {
         val tweets = ArrayList<JsonNode>().apply { roots.forEach { collectTweets(it, this) } }
         val user = (roots.mapNotNull { it.getByPath("data.user_result_by_screen_name.result") } +
             tweets.mapNotNull { it.getByPath("core.user_results.result") })
-            .filter { it.getString("core.screen_name") != null }
-            .filter { username == null || it.getString("core.screen_name").equals(username, ignoreCase = true) }
+            .filter { it.str("core.screen_name") != null }
+            .filter { username == null || it.str("core.screen_name").equals(username, ignoreCase = true) }
             .maxByOrNull { it.size() }
 
         val og = document.openGraph()
         if (user == null) return og.toPageInfo(username)
 
-        val nick = user.getString("core.screen_name")
+        val nick = user.str("core.screen_name")
         return PageInfo(
             nick = nick,
-            name = user.getString("core.name") ?: nick,
-            description = user.getString("profile_bio.description") ?: og["description"],
+            name = user.str("core.name") ?: nick,
+            description = user.str("profile_bio.description") ?: og["description"],
             statistics = PageStatistics(
                 posts = user.getInt("tweet_counts.tweets"),
                 followers = user.getInt("relationship_counts.followers"),
                 following = user.getInt("relationship_counts.following"),
             ),
             avatar = user.avatarUrl()?.let { Image(it) },
-            cover = user.getString("banner.image_url")?.let { Image(it) },
+            cover = user.str("banner.image_url")?.let { Image(it) },
             url = og["url"] ?: "$BASE_URL/$nick"
         )
     }
@@ -119,14 +118,14 @@ internal object TwitterParser {
     }
 
     private fun JsonNode.unwrapTweet(): JsonNode? {
-        val tweet = if (getString("__typename") == "TweetWithVisibilityResults") get("tweet") else this
-        return tweet?.takeIf { it.getString("rest_id") != null && it.getString("details.full_text") != null }
+        val tweet = if (str("__typename") == "TweetWithVisibilityResults") get("tweet") else this
+        return tweet?.takeIf { it.str("rest_id") != null && it.str("details.full_text") != null }
     }
 
     private fun JsonNode.toPost(username: String?): Post {
-        val id = getString("rest_id").orEmpty()
+        val id = str("rest_id").orEmpty()
         val user = getByPath("core.user_results.result")
-        val nick = user?.getString("core.screen_name") ?: username
+        val nick = user?.str("core.screen_name") ?: username
         return Post(
             id = id,
             text = tweetText(),
@@ -135,14 +134,14 @@ internal object TwitterParser {
                 likes = getInt("counts.favorite_count"),
                 reposts = getInt("counts.retweet_count"),
                 comments = getInt("counts.reply_count"),
-                views = getString("views.count")?.toIntOrNull(),
+                views = str("views.count")?.toIntOrNull(),
             ),
             media = tweetMedia(),
             url = "$BASE_URL/${nick ?: "i"}/status/$id",
             author = nick?.let {
                 Author(
                     nick = it,
-                    name = user?.getString("core.name") ?: it,
+                    name = user?.str("core.name") ?: it,
                     url = "$BASE_URL/$it",
                     avatar = user?.avatarUrl()?.let { url -> Image(url) }
                 )
@@ -152,7 +151,7 @@ internal object TwitterParser {
 
     /** `full_text` cut to `display_text_range` (code points; drops the trailing media link) with t.co links expanded. */
     private fun JsonNode.tweetText(): String? {
-        val text = getString("details.full_text")
+        val text = str("details.full_text")
             ?.replace("&lt;", "<")
             ?.replace("&gt;", ">")
             ?.replace("&amp;", "&")
@@ -161,8 +160,8 @@ internal object TwitterParser {
         val visible = range?.let { text.codePointSlice(it[0].asInt(), it[1].asInt()) } ?: text
         return get("url_entities")
             ?.fold(visible) { acc, entity ->
-                val short = entity.getString("url")
-                val expanded = entity.getString("expanded_url")
+                val short = entity.str("url")
+                val expanded = entity.str("expanded_url")
                 if (short.isNullOrBlank() || expanded.isNullOrBlank()) acc else acc.replace(short, expanded)
             }
             ?: visible
@@ -170,18 +169,18 @@ internal object TwitterParser {
 
     private fun JsonNode.tweetMedia(): List<Media> {
         return get("media_entities2")?.mapNotNull { entity ->
-            val cover = entity.getString("media_url_https") ?: return@mapNotNull null
+            val cover = entity.str("media_url_https") ?: return@mapNotNull null
             val width = entity.getInt("original_info.width")
             val height = entity.getInt("original_info.height")
             val aspectRatio = if (width != null && height != null && height > 0) width.toDouble() / height else null
-            when (entity.getString("type")) {
+            when (entity.str("type")) {
                 "video", "animated_gif" -> {
                     val mp4 = entity.getByPath("video_info.variants")
-                        ?.filter { it.getString("content_type") == "video/mp4" }
+                        ?.filter { it.str("content_type") == "video/mp4" }
                         ?.maxByOrNull { it.getLong("bitrate") ?: 0L }
-                        ?.getString("url")
+                        ?.str("url")
                     Video(
-                        url = mp4 ?: entity.getString("expanded_url") ?: cover,
+                        url = mp4 ?: entity.str("expanded_url") ?: cover,
                         aspectRatio = aspectRatio,
                         thumbnail = Image(url = cover, aspectRatio = aspectRatio),
                         duration = entity.getLong("video_info.duration_millis")?.let { Duration.ofMillis(it) }
@@ -193,7 +192,7 @@ internal object TwitterParser {
     }
 
     /** `_normal` avatars are 48x48; the same path serves `_400x400`. */
-    private fun JsonNode.avatarUrl(): String? = getString("avatar.image_url")?.replace("_normal.", "_400x400.")
+    private fun JsonNode.avatarUrl(): String? = str("avatar.image_url")?.replace("_normal.", "_400x400.")
 
     /** og-only fallback: title is `<name> (@<nick>) on X`. */
     private fun Map<String, String>.toPageInfo(username: String?): PageInfo? {
@@ -206,6 +205,11 @@ internal object TwitterParser {
             cover = this["image"]?.let { Image(it) },
             url = this["url"] ?: nick?.let { "$BASE_URL/$it" }
         )
+    }
+
+    /** Like `getString`, but explicit JSON `null` and blank values count as absent (never the literal "null"). */
+    private fun JsonNode.str(path: String): String? {
+        return getByPath(path)?.takeUnless { it.isNull || it.isContainerNode }?.asText()?.takeUnless { it.isBlank() }
     }
 
     private fun String.codePointSlice(start: Int, end: Int): String {
