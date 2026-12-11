@@ -96,4 +96,11 @@ class RedditParserTest {
         assertTrue(RedditParser.parsePosts(null).isEmpty())
         assertNull(RedditParser.parsePageInfo(null, isUser = false))
     }
+
+    @Test
+    fun `explicit JSON nulls are absent, not the text null`() {
+        val info = RedditParser.parsePageInfo("""{"data":{"display_name":"x","icon_img":null,"banner_background_image":null}}""".readJsonNodes(), isUser = false)!!
+        assertNull(info.avatar)
+        assertNull(info.cover)
+    }
 }

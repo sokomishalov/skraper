@@ -84,4 +84,10 @@ class NinegagParserTest {
         assertNull(NinegagParser.parseVideo(null))
         assertEquals("", NinegagParser.parseNextCursor(null))
     }
+
+    @Test
+    fun `explicit JSON null cursor means no next page`() {
+        val document = Jsoup.parse("<html><head><script>window._config = JSON.parse(\"{\\\"data\\\":{\\\"nextCursor\\\":null}}\");</script></head></html>")
+        assertEquals("", NinegagParser.parseNextCursor(document))
+    }
 }

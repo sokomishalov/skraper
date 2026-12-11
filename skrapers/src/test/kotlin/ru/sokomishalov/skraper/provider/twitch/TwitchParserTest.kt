@@ -89,7 +89,8 @@ class TwitchParserTest {
         assertEquals("Fortnite", info.name)
         assertEquals(108461157, info.statistics?.followers)
         assertNotNull(info.avatar)
-        assertNotNull(info.cover)
+        // the fixture has "coverURL": null
+        assertNull(info.cover)
     }
 
     @Test
@@ -98,5 +99,15 @@ class TwitchParserTest {
         assertTrue(TwitchParser.parseGameClips(null).isEmpty())
         assertNull(TwitchParser.parseUserInfo(null))
         assertNull(TwitchParser.parseGameInfo(null))
+    }
+
+    @Test
+    fun `explicit JSON nulls are absent, not the text null`() {
+        val info = TwitchParser.parseUserInfo("""{"data":{"user":{"login":"x","displayName":null,"profileImageURL":null,"bannerImageURL":null}}}""".readJsonNodes())!!
+        assertEquals("x", info.nick)
+        assertNull(info.name)
+        assertNull(info.avatar)
+        assertNull(info.cover)
+        assertNull(TwitchParser.parseGameInfo("""{"data":{"game":null}}""".readJsonNodes()))
     }
 }
