@@ -39,6 +39,33 @@ internal object YoutubeParser {
 
     private const val BASE_URL = YoutubeSkraper.BASE_URL
 
+    private val VIDEO_ID_REGEX = Regex("""(?:[?&]v=|youtu\.be/|/shorts/|/embed/|/live/)([A-Za-z0-9_-]{6,})""")
+
+    /**
+     * Extracts the video id from `watch?v=`, `youtu.be/`, `/shorts/`, `/embed/` and `/live/` urls.
+     */
+    fun parseVideoId(url: String): String? = VIDEO_ID_REGEX.find(url)?.groupValues?.get(1)
+
+    /**
+     * Picks the highest-resolution muxed mp4 (with a plain `url`) from an InnerTube `player` response.
+     */
+    fun parsePlayerVideo(player: JsonNode?): Video? {
+        val format = player
+            ?.get("streamingData")
+            ?.get("formats")
+            ?.toList()
+            .orEmpty()
+            .filter { it.getString("mimeType")?.startsWith("video/mp4") == true && !it.getString("url").isNullOrBlank() }
+            .maxByOrNull { (it.getInt("width") ?: 0) * (it.getInt("height") ?: 0) }
+            ?: return null
+
+        return Video(
+            url = format.getString("url").orEmpty(),
+            aspectRatio = format.getInt("width") / format.getInt("height"),
+            duration = format.getString("approxDurationMs")?.toLongOrNull()?.let { Duration.ofMillis(it) }
+        )
+    }
+
     /**
      * @param now reference instant for relative "N days ago" timestamps
      */

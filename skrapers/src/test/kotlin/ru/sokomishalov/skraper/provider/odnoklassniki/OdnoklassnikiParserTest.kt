@@ -38,6 +38,8 @@ class OdnoklassnikiParserTest {
         assertEquals(5, posts.size)
         val first = posts.first()
         assertEquals("030200002f81bbd3008900007caf76e66689", first.id)
+        assertNull(first.text)
+        assertTrue(OdnoklassnikiParser.parsePosts(page)[2].text.orEmpty().startsWith("У каждой женщины есть украшение, которое"))
         assertEquals(1, first.media.size)
         assertTrue(first.media.single() is Image)
         assertTrue(first.media.single().url.contains("https://vki999.okcdn.ru/i?r="))
@@ -51,8 +53,9 @@ class OdnoklassnikiParserTest {
     fun `parsePosts maps like, comment and reshare counters`() {
         val posts = OdnoklassnikiParser.parsePosts(page)
 
-        assertTrue(posts.any { it.statistics.likes == 10 })
-        assertTrue(posts.any { it.statistics.likes == 29 })
+        assertEquals(listOf<Int?>(0, 10, 1, 29, null), posts.map { it.statistics.likes })
+        assertEquals(listOf<Int?>(0, 0, 0, 0, null), posts.map { it.statistics.reposts })
+        assertEquals(listOf<Int?>(null, null, null, null, null), posts.map { it.statistics.comments })
     }
 
     @Test

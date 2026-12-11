@@ -19,6 +19,7 @@ import org.jsoup.Jsoup
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import ru.sokomishalov.skraper.fixture
+import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
 import ru.sokomishalov.skraper.model.Video
 import java.time.Duration
 import java.time.Instant
@@ -72,5 +73,45 @@ class YoutubeParserTest {
     fun `missing page yields nothing`() {
         assertTrue(YoutubeParser.parsePosts(null).isEmpty())
         assertNull(YoutubeParser.parsePageInfo(null))
+    }
+
+    @Test
+    fun `parsePlayerVideo maps the muxed mp4 of a real android_vr player response`() {
+        val video = YoutubeParser.parsePlayerVideo(fixture("youtube/player-response.json").readJsonNodes())
+
+        assertNotNull(video)
+        assertTrue(video!!.url.startsWith("https://") && "googlevideo.com/videoplayback" in video.url)
+        assertEquals(640.0 / 360.0, video.aspectRatio)
+        assertEquals(Duration.ofMillis(213089), video.duration)
+    }
+
+    @Test
+    fun `parsePlayerVideo picks the highest resolution mp4 with a url`() {
+        val player = """{"streamingData":{"formats":[
+            {"mimeType":"video/mp4; codecs=\"avc1\"","url":"https://v/low","width":640,"height":360},
+            {"mimeType":"video/webm; codecs=\"vp9\"","url":"https://v/webm","width":1920,"height":1080},
+            {"mimeType":"video/mp4; codecs=\"avc1\"","signatureCipher":"s=x","width":1920,"height":1080},
+            {"mimeType":"video/mp4; codecs=\"avc1\"","url":"https://v/hd","width":1280,"height":720,"approxDurationMs":"5000"}
+        ]}}""".readJsonNodes()
+
+        val video = YoutubeParser.parsePlayerVideo(player)
+
+        assertEquals("https://v/hd", video?.url)
+        assertEquals(Duration.ofSeconds(5), video?.duration)
+    }
+
+    @Test
+    fun `parsePlayerVideo returns null when there are no streams`() {
+        assertNull(YoutubeParser.parsePlayerVideo("""{"playabilityStatus":{"status":"LOGIN_REQUIRED"}}""".readJsonNodes()))
+        assertNull(YoutubeParser.parsePlayerVideo(null))
+    }
+
+    @Test
+    fun `parseVideoId handles watch, short link, shorts and embed urls`() {
+        assertEquals("dQw4w9WgXcQ", YoutubeParser.parseVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1"))
+        assertEquals("dQw4w9WgXcQ", YoutubeParser.parseVideoId("https://youtu.be/dQw4w9WgXcQ?si=x"))
+        assertEquals("dQw4w9WgXcQ", YoutubeParser.parseVideoId("https://www.youtube.com/shorts/dQw4w9WgXcQ"))
+        assertEquals("dQw4w9WgXcQ", YoutubeParser.parseVideoId("https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0"))
+        assertNull(YoutubeParser.parseVideoId("https://www.youtube.com/@MrBeast"))
     }
 }

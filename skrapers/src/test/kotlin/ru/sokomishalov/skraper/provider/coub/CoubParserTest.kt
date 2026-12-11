@@ -75,6 +75,7 @@ class CoubParserTest {
         val info = CoubParser.parsePageInfo(page)!!
 
         assertNull(info.nick)
+        assertEquals(4, info.statistics?.followers)
         assertEquals("Haladdin — 14 coubs on Coub", info.name)
         assertNull(info.description) // the text after the last "." is empty for the current og:description
         assertEquals("https://coub.com/brand/coub-logo-mark-512.png", info.avatar?.url)
