@@ -46,6 +46,7 @@ open class FfmpegCliRunner internal constructor(
     private val processTimeout: Duration,
     private val processLivenessCheckInterval: Duration,
     private val executable: String,
+    private val startProcess: (ProcessBuilder) -> Process = ProcessBuilder::start,
 ) : FfmpegRunner {
 
     @JvmOverloads
@@ -75,16 +76,18 @@ open class FfmpegCliRunner internal constructor(
             }
         }
 
-        val process = try {
-            withContext(IO) { builder.start() }
-        } catch (e: IOException) {
-            return FfmpegResult(-1, e.message.orEmpty())
-        }
-
-        val output = OutputTail(MAX_OUTPUT_CHARS)
-        val drainer = thread(isDaemon = true, name = "ffmpeg-output-drainer") { output.drain(process.inputStream) }
-
+        // set as soon as the process exists: a cancellation can land after start() but before withContext returns it
+        var started: Process? = null
         try {
+            val process = try {
+                withContext(IO) { startProcess(builder).also { started = it } }
+            } catch (e: IOException) {
+                return FfmpegResult(-1, e.message.orEmpty())
+            }
+
+            val output = OutputTail(MAX_OUTPUT_CHARS)
+            val drainer = thread(isDaemon = true, name = "ffmpeg-output-drainer") { output.drain(process.inputStream) }
+
             val finished = withTimeoutOrNull(processTimeout.toMillis()) {
                 while (process.isAlive) delay(processLivenessCheckInterval.toMillis())
             }
@@ -93,14 +96,14 @@ open class FfmpegCliRunner internal constructor(
                 drainer.join(DRAIN_JOIN_MILLIS)
                 return FfmpegResult(-1, "ffmpeg timed out after $processTimeout\n$output")
             }
+
+            drainer.join(DRAIN_JOIN_MILLIS)
+            return FfmpegResult(process.exitValue(), output.toString())
         } catch (e: Throwable) {
-            // cancellation included: never leave ffmpeg running
-            process.destroyForcibly()
+            // cancellation included, also during start: never leave ffmpeg running
+            started?.destroyForcibly()
             throw e
         }
-
-        drainer.join(DRAIN_JOIN_MILLIS)
-        return FfmpegResult(process.exitValue(), output.toString())
     }
 
     private fun checkFfmpegExistence() {

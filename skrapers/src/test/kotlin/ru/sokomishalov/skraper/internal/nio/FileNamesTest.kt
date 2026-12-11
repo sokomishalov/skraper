@@ -17,6 +17,7 @@ package ru.sokomishalov.skraper.internal.nio
 
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class FileNamesTest {
 
@@ -54,10 +55,23 @@ class FileNamesTest {
     }
 
     @Test
-    fun `long names are truncated`() {
+    fun `combining marks are kept`() {
+        assertEquals("हिन्दी", "हिन्दी".toSafeFileName())
+        assertEquals("e\u0301te\u0301", "e\u0301te\u0301".toSafeFileName())
+    }
+
+    @Test
+    fun `long names are truncated to 200 UTF-8 bytes at a code point boundary`() {
         assertEquals(200, "a".repeat(1000).toSafeFileName().length)
-        // never cuts a surrogate pair in half
-        assertEquals("𝟙".repeat(200), "𝟙".repeat(300).toSafeFileName())
+        // 2-byte Cyrillic: 150 chars are 300 bytes, cut to 100 chars
+        val cyrillic = "я".repeat(150).toSafeFileName()
+        assertEquals("я".repeat(100), cyrillic)
+        assertTrue(cyrillic.toByteArray(Charsets.UTF_8).size <= 200)
+        // 3-byte CJK: 66 chars = 198 bytes, the 67th would cross the cap
+        assertEquals("微".repeat(66), "微".repeat(100).toSafeFileName())
+        // 4-byte surrogate pairs are never cut in half
+        assertEquals("𝟙".repeat(50), "𝟙".repeat(300).toSafeFileName())
+        assertEquals("a" + "𝟙".repeat(49), ("a" + "𝟙".repeat(300)).toSafeFileName())
     }
 
     @Test

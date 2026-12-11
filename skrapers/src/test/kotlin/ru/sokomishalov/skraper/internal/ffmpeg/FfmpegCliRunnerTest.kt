@@ -18,6 +18,8 @@ package ru.sokomishalov.skraper.internal.ffmpeg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -26,9 +28,11 @@ import org.junit.jupiter.api.condition.OS
 import java.io.File
 import java.nio.file.Files
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -104,6 +108,34 @@ class FfmpegCliRunnerTest {
 
         assertFailsWith<CancellationException> { job.await() }
         assertProcessDead()
+    }
+
+    @Test
+    fun `cancellation right after start still kills the process`() = runBlocking {
+        val script = fakeFfmpeg("sleep 30")
+        var started: Process? = null
+        val job = launch {
+            val self = coroutineContext.job
+            val r = FfmpegCliRunner(
+                processTimeout = Duration.ofMinutes(1),
+                processLivenessCheckInterval = Duration.ofMillis(10),
+                executable = script,
+                startProcess = { builder ->
+                    builder.start().also {
+                        // cancelled while the start is in flight: the coroutine never gets the process back
+                        if ("-version" !in builder.command()) {
+                            started = it
+                            self.cancel()
+                        }
+                    }
+                }
+            )
+            r.run("-i in out")
+        }
+        job.join()
+
+        val process = assertNotNull(started)
+        assertTrue(process.waitFor(5, TimeUnit.SECONDS), "ffmpeg process ${process.pid()} is still alive")
     }
 
     @Test
