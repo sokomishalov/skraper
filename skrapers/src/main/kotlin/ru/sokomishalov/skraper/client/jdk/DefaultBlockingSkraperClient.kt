@@ -13,57 +13,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-@file:Suppress(
-    "BlockingMethodInNonBlockingContext"
-)
 
 package ru.sokomishalov.skraper.client.jdk
 
-import kotlinx.coroutines.Dispatchers.IO
-import kotlinx.coroutines.withContext
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.HttpResponse
 import ru.sokomishalov.skraper.client.SkraperClient
-import ru.sokomishalov.skraper.internal.net.openRedirectableConnection
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.nio.channels.Channels
-
 
 /**
- * You should not use this implementation
- * @author sokomishalov
+ * Default client; delegates to [JdkSkraperClient] with the default config.
  */
 object DefaultBlockingSkraperClient : SkraperClient {
 
-    override suspend fun request(request: HttpRequest): HttpResponse {
-        return withContext(IO) {
-            with(request.connection()) {
-                HttpResponse(
-                    status = responseCode,
-                    headers = headerFields.mapValues { (_, v) -> v.toString() },
-                    body = inputStream.readBytes()
-                )
-            }
-        }
-    }
+    private val delegate = JdkSkraperClient()
 
-    override suspend fun download(request: HttpRequest, destFile: File) {
-        return withContext(IO) {
-            Channels.newChannel(request.connection().inputStream).use { rbc ->
-                destFile.outputStream().use { fos ->
-                    fos.channel.transferFrom(rbc, 0, Long.MAX_VALUE)
-                }
-            }
-        }
-    }
+    override suspend fun request(request: HttpRequest): HttpResponse = delegate.request(request)
 
-    private suspend fun HttpRequest.connection(): HttpURLConnection {
-        return URL(url).openRedirectableConnection(
-            method = method,
-            headers = headers,
-            body = body
-        )
-    }
+    override suspend fun download(request: HttpRequest, destFile: File) = delegate.download(request, destFile)
 }

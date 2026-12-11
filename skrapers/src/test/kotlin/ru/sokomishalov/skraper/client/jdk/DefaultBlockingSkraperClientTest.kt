@@ -16,6 +16,7 @@
 package ru.sokomishalov.skraper.client.jdk
 
 import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.client.SkraperClientTck
 
 
@@ -24,4 +25,5 @@ import ru.sokomishalov.skraper.client.SkraperClientTck
  */
 class DefaultBlockingSkraperClientTest : SkraperClientTck() {
     override val client: SkraperClient = DefaultBlockingSkraperClient
+    override fun clientWith(config: SkraperClientConfig): SkraperClient = JdkSkraperClient(config)
 }

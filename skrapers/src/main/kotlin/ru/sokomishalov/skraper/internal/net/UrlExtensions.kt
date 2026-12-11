@@ -23,41 +23,40 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 import ru.sokomishalov.skraper.client.HttpMethodType
 import ru.sokomishalov.skraper.client.HttpMethodType.GET
-import ru.sokomishalov.skraper.internal.consts.DEFAULT_CONNECTION_TIMEOUT
-import ru.sokomishalov.skraper.internal.consts.DEFAULT_READ_TIMEOUT
+import ru.sokomishalov.skraper.client.SkraperClientConfig
 import java.io.DataOutputStream
 import java.net.HttpURLConnection
 import java.net.HttpURLConnection.*
 import java.net.URL
+import java.util.*
 
-
-/**
- * @author sokomishalov
- */
+private const val MAX_REDIRECTS = 10
+private val REDIRECT_STATUSES = setOf(HTTP_MOVED_TEMP, HTTP_MOVED_PERM, HTTP_SEE_OTHER, 307, 308)
 
 @PublishedApi
 internal suspend fun URL.openRedirectableConnection(
     method: HttpMethodType = GET,
     headers: Map<String, String> = emptyMap(),
-    body: ByteArray? = null
+    body: ByteArray? = null,
+    config: SkraperClientConfig = SkraperClientConfig()
 ): HttpURLConnection = withContext(IO) {
-    val conn = openConnection() as HttpURLConnection
+    var url = this@openRedirectableConnection
+    var conn = url.open(config).apply { applyData(method, headers, body, config) }
+    var hops = 0
 
-    conn.applyData(method, headers, body)
+    while (config.followRedirects && hops++ < MAX_REDIRECTS && conn.responseCode in REDIRECT_STATUSES) {
+        val location = conn.getHeaderField("Location") ?: break
+        val cookie = conn.headerFields.entries
+            .filter { (k, _) -> k.equals("Set-Cookie", ignoreCase = true) }
+            .flatMap { (_, v) -> v }
+            .joinToString("; ") { it.substringBefore(';') }
 
-    val status = conn.responseCode
-
-    when {
-        status != HTTP_OK && status in listOf(HTTP_MOVED_TEMP, HTTP_MOVED_PERM, HTTP_SEE_OTHER) -> {
-            val newConn = URL(conn.getHeaderField("Location")).openConnection() as HttpURLConnection
-            newConn.apply {
-                setRequestProperty("Cookie", conn.getHeaderField("Set-Cookie"))
-                applyData(method, headers, body)
-            }
-            newConn
-        }
-        else -> conn
+        url = URL(url, location)
+        val nextHeaders = if (cookie.isEmpty()) headers else headers + ("Cookie" to cookie)
+        conn = url.open(config).apply { applyData(method, nextHeaders, body, config) }
     }
+
+    conn
 }
 
 val String.path: String
@@ -66,17 +65,30 @@ val String.path: String
 val String.host: String
     get() = URL(this).host
 
+private fun URL.open(config: SkraperClientConfig): HttpURLConnection {
+    val proxy = config.proxy
+    val conn = (if (proxy != null) openConnection(proxy.toJavaProxy()) else openConnection()) as HttpURLConnection
+    if (proxy?.username != null) {
+        val token = Base64.getEncoder().encodeToString("${proxy.username}:${proxy.password.orEmpty()}".toByteArray(Charsets.UTF_8))
+        conn.setRequestProperty("Proxy-Authorization", "Basic $token")
+    }
+    // redirects are followed manually above (http -> https included)
+    conn.instanceFollowRedirects = false
+    return conn
+}
+
 private fun HttpURLConnection.applyData(
     method: HttpMethodType,
     headers: Map<String, String>,
-    body: ByteArray?
+    body: ByteArray?,
+    config: SkraperClientConfig
 ) {
     requestMethod = method.name
     headers.forEach { (k, v) -> addRequestProperty(k, v) }
+    connectTimeout = config.connectTimeout.toMillis().toInt()
+    readTimeout = config.readTimeout.toMillis().toInt()
     body?.let {
         doOutput = true
         DataOutputStream(outputStream).use { wr -> wr.write(it) }
     }
-    connectTimeout = DEFAULT_CONNECTION_TIMEOUT.toMillis().toInt()
-    readTimeout = DEFAULT_READ_TIMEOUT.toMillis().toInt()
 }

@@ -13,15 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package ru.sokomishalov.skraper.client
 
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
-/**
- * @author sokomishalov
- */
 interface SkraperClient {
 
     /**
@@ -31,9 +30,23 @@ interface SkraperClient {
 
     /**
      * download files
+     *
+     * Fails with [HttpStatusException] on a non-2xx status and leaves no file behind.
+     * This default implementation buffers the whole body in memory: custom clients should override it with a streaming one.
      */
     suspend fun download(request: HttpRequest, destFile: File) {
-        request(request).body?.let { withContext(IO) { destFile.writeBytes(it) } }
+        val response = request(request)
+        if (response.status !in 200..299) throw HttpStatusException(response.status, request.url)
+        response.body?.let { bytes ->
+            withContext(IO) {
+                try {
+                    destFile.outputStream().use { it.write(bytes) }
+                } catch (e: IOException) {
+                    destFile.delete()
+                    throw e
+                }
+            }
+        }
     }
 
 }
