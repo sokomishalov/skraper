@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.parallel.Execution
 import org.junit.jupiter.api.parallel.ExecutionMode
 import org.slf4j.Logger
@@ -56,6 +57,7 @@ import kotlin.test.assertTrue
 /**
  * @author sokomishalov
  */
+@Tag("live")
 @Execution(ExecutionMode.CONCURRENT)
 abstract class AbstractSkraperTest {
 
