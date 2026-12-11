@@ -15,6 +15,7 @@
  */
 package ru.sokomishalov.skraper.util;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import ru.sokomishalov.skraper.Skraper;
 import ru.sokomishalov.skraper.model.PageInfo;
@@ -28,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static ru.sokomishalov.skraper.util.JavaInterop.callBlocking;
 import static ru.sokomishalov.skraper.util.JavaInterop.limitedFlow;
 
+@Tag("live")
 public class JavaInteropTest {
     // a live provider that answers anonymously (the former Pikabu check is behind a DDoS-Guard challenge)
     private final Skraper checkSkraper = new TelegramSkraper();
