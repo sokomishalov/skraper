@@ -55,4 +55,31 @@ class EmbeddedJsonTest {
     fun unescapeJsString() {
         assertEquals("""a"b\c é""", """a\"b\\c é""".unescapeJsString())
     }
+
+    @Test
+    fun `extractJsonObjectAround survives stray quotes and single-quoted braces`() {
+        val page = """<p>a 5" screen</p><script>var s = '{'; var t = "x";</script>{"method":"wall.get","response":{"n":1}}<b>"</b>"""
+        assertEquals("""{"method":"wall.get","response":{"n":1}}""", page.extractJsonObjectAround(""""method":"wall.get""""))
+    }
+
+    @Test
+    fun `extractJsonObjectAround handles escaped quote before brace in string`() {
+        val input = """{"m":"wall.get","s":"a\"}b","r":1}"""
+        assertEquals(input, input.extractJsonObjectAround(""""m":"wall.get""""))
+    }
+
+    @Test
+    fun `extractJson returns null on truncated or unbalanced input`() {
+        assertNull("""{"method":"wall.get","r":{""".extractJsonObjectAround(""""method":"wall.get""""))
+        assertNull("""x"method":"wall.get"}""".extractJsonObjectAround(""""method":"wall.get""""))
+        assertNull("""v={"a":[1,2""".extractJsonAfter("v="))
+        assertNull("""v={"a":"unterminated}""".extractJsonAfter("v="))
+    }
+
+    @Test
+    fun `unescapeJsString keeps signed or non-hex unicode escapes literal`() {
+        assertEquals("u-123", """\u-123""".unescapeJsString())
+        assertEquals("uzzzz", """\uzzzz""".unescapeJsString())
+        assertEquals("u12", """\u12""".unescapeJsString())
+    }
 }

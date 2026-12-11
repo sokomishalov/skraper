@@ -17,6 +17,8 @@ package ru.sokomishalov.skraper.internal.parse
 
 import java.math.BigDecimal
 
+private val SPACE_GROUPED = Regex("""^\d{1,3}(?: \d{3})+$""")
+private val COMMA_GROUPED = Regex("""^\d{1,3}(?:,\d{3})+$""")
 private val COUNT_REGEX = Regex("""^(\d+(?:[.,]\d+)?)\s*([kKmMbB万亿])?$""")
 
 /**
@@ -29,8 +31,8 @@ internal fun String.parseCompactCount(): Long? {
 
     // Thousands separators: "1 234", "1 234 567", "29,703,597"
     val plain = when {
-        Regex("""^\d{1,3}(?: \d{3})+$""").matches(s) -> s.replace(" ", "")
-        Regex("""^\d{1,3}(?:,\d{3})+$""").matches(s) -> s.replace(",", "")
+        SPACE_GROUPED.matches(s) -> s.replace(" ", "")
+        COMMA_GROUPED.matches(s) -> s.replace(",", "")
         else -> s.replace(" ", "")
     }
 
@@ -51,5 +53,5 @@ internal fun String.parseCompactCount(): Long? {
         numberPart.contains(',') -> return null
         else -> numberPart
     }
-    return runCatching { BigDecimal(normalized).multiply(BigDecimal.valueOf(multiplier)).toLong() }.getOrNull()
+    return runCatching { BigDecimal(normalized).multiply(BigDecimal.valueOf(multiplier)).longValueExact() }.getOrNull()
 }

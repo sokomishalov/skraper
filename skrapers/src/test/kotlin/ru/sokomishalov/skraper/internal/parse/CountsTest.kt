@@ -43,5 +43,7 @@ class CountsTest {
         assertNull("".parseCompactCount())
         assertNull("K".parseCompactCount())
         assertNull("1.2.3K".parseCompactCount())
+        assertNull("99999999999999999999".parseCompactCount())
+        assertNull("9999999999999999999亿".parseCompactCount())
     }
 }

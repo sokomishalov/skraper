@@ -87,4 +87,13 @@ class FeedTest {
         assertEquals("a\nb", "<p>a</p><p>b</p>".htmlToText())
         assertEquals("a\nb", "a<br>b".htmlToText())
     }
+
+    @Test
+    fun `parseFeed rss dates zoneless and numeric offset`() {
+        fun date(d: String) = parseFeed("<rss><channel><item><title>x</title><pubDate>$d</pubDate></item></channel></rss>").items.single().publishedAt
+        assertEquals(Instant.parse("2024-01-01T10:00:00Z"), date("Mon, 01 Jan 2024 10:00:00"))
+        assertEquals(Instant.parse("2024-01-01T10:00:00Z"), date("Mon, 01 Jan 2024 10:00:00 +0000"))
+        assertEquals(Instant.parse("2024-01-01T08:00:00Z"), date("Mon, 1 Jan 2024 10:00 +0200"))
+        assertEquals(Instant.parse("2024-01-01T10:00:00Z"), date("Mon, 1 Jan 2024 10:00 GMT"))
+    }
 }

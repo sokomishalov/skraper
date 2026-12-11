@@ -150,9 +150,9 @@ private fun mediaOf(url: String, type: String): Media = when {
 
 private val RFC_1123_LENIENT: DateTimeFormatter = DateTimeFormatterBuilder()
     .parseCaseInsensitive()
-    .appendPattern("[EEE, ]d MMM yyyy HH:mm[:ss] ")
-    .optionalStart().appendZoneOrOffsetId().optionalEnd()
-    .optionalStart().appendPattern("xx").optionalEnd()
+    .appendPattern("[EEE, ]d MMM yyyy HH:mm[:ss]")
+    .optionalStart().appendLiteral(' ').optionalStart().appendZoneOrOffsetId().optionalEnd().optionalEnd()
+    .optionalStart().appendLiteral(' ').optionalStart().appendPattern("xx").optionalEnd().optionalEnd()
     .toFormatter(Locale.ENGLISH)
 
 private fun String.parseFeedDate(): Instant? {

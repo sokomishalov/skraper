@@ -16,6 +16,7 @@
 package ru.sokomishalov.skraper.internal.parse
 
 import org.jsoup.nodes.Document
+import ru.sokomishalov.skraper.internal.serialization.JSON_MAPPER
 
 /**
  * Returns the nearest enclosing `{...}` object around the first occurrence of [marker],
@@ -24,32 +25,21 @@ import org.jsoup.nodes.Document
 internal fun String.extractJsonObjectAround(marker: String): String? {
     val markerIdx = indexOf(marker)
     if (markerIdx < 0) return null
+    val markerEnd = markerIdx + marker.length
 
-    // Scan from the start, tracking open braces outside strings; the innermost one still open
-    // at markerIdx is the enclosing object.
-    val open = ArrayDeque<Int>()
-    var inString = false
-    var escaped = false
-    var i = 0
-    while (i < markerIdx) {
-        val c = this[i]
-        if (inString) {
-            when {
-                escaped -> escaped = false
-                c == '\\' -> escaped = true
-                c == '"' -> inString = false
-            }
-        } else when (c) {
-            '"' -> inString = true
-            '{' -> open.addLast(i)
-            '}' -> if (open.isNotEmpty()) open.removeLast()
+    // Walk candidate '{' positions backwards from the marker; accept the nearest one whose
+    // string-aware matched span contains the whole marker and is valid JSON. This is robust to
+    // stray quotes or braces in surrounding HTML/JS text, which a forward pre-scan is not.
+    var candidate = lastIndexOf('{', markerIdx)
+    while (candidate >= 0) {
+        val end = matchingEnd(candidate)
+        if (end != null && end >= markerEnd - 1) {
+            val span = substring(candidate, end + 1)
+            if (runCatching { JSON_MAPPER.readTree(span) }.getOrNull()?.isObject == true) return span
         }
-        i++
+        candidate = if (candidate == 0) -1 else lastIndexOf('{', candidate - 1)
     }
-    // If the marker sits inside a string (not expected), still try the innermost open object.
-    val start = open.lastOrNull() ?: return null
-    val end = matchingEnd(start) ?: return null
-    return substring(start, end + 1)
+    return null
 }
 
 /**
@@ -95,7 +85,8 @@ internal fun String.unescapeJsString(): String {
             'b' -> sb.append('\b').also { i += 2 }
             'f' -> sb.append('\u000C').also { i += 2 }
             'u' -> {
-                val code = if (i + 6 <= length) substring(i + 2, i + 6).toIntOrNull(16) else null
+                val hex = if (i + 6 <= length) substring(i + 2, i + 6) else null
+                val code = if (hex != null && hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) hex.toInt(16) else null
                 if (code != null) {
                     sb.append(code.toChar())
                     i += 6
