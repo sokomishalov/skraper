@@ -58,7 +58,6 @@ class VkSkraperTest : AbstractSkraperTest() {
         assertPageInfo { skraper.getCommunityInfo(community = community) }
     }
 
-    @Disabled("VK personal walls need auth")
     @Test
     fun `Check user info`() {
         assertPageInfo { skraper.getUserInfo(username = username) }
