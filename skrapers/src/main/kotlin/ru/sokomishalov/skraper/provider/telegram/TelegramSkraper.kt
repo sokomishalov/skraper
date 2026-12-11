@@ -48,6 +48,14 @@ open class TelegramSkraper @JvmOverloads constructor(
 
             val cursorId = nextPath.substringAfterLast("/").toLongOrNull()
             val nextCursor = TelegramParser.parseNextCursor(document, cursorId) ?: break
+            val nextCursorId = nextCursor.substringAfterLast("/").toLongOrNull()
+
+            // the oldest post is normally the next cursor (emitted with the next page); when it does not move back
+            // (start of the channel, or an unreadable id) it is the last post: emit it now and stop
+            if (nextCursorId == null || (cursorId != null && nextCursorId >= cursorId)) {
+                emitBatch(TelegramParser.parsePosts(document, cursorId, includeCursor = true)) { this }
+                break
+            }
 
             emitBatch(TelegramParser.parsePosts(document, cursorId)) { this }
 

@@ -38,6 +38,7 @@ open class RedditSkraper @JvmOverloads constructor(
 
     override fun getPosts(path: String): Flow<Post> = flow {
         var nextPage: String? = null
+        val seenCursors = mutableSetOf<String>()
 
         while (true) {
             val response = client.fetchJson(
@@ -56,7 +57,8 @@ open class RedditSkraper @JvmOverloads constructor(
 
             emitBatch(posts) { this }
 
-            nextPage = RedditParser.parseNextCursor(response)
+            // no cursor: end of the listing; a cursor seen before would refetch the same pages
+            nextPage = RedditParser.parseNextCursor(response)?.takeIf { seenCursors.add(it) } ?: break
         }
     }
 
