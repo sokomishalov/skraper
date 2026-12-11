@@ -59,8 +59,8 @@ open class LinkedinSkraper @JvmOverloads constructor(
     override suspend fun resolve(media: Media): Media = media
 
     private suspend fun fetchPage(target: LinkedinParser.Target): String? {
-        val response = runCatching { client.request(HttpRequest(url = target.url, headers = HEADERS)) }.getOrNull()
-        return response?.takeIf { it.status in 200..299 }?.body?.toString(Charsets.UTF_8)
+        val response = client.request(HttpRequest(url = target.url, headers = HEADERS))
+        return response.takeIf { it.status in 200..299 }?.body?.toString(Charsets.UTF_8)
     }
 
     companion object {

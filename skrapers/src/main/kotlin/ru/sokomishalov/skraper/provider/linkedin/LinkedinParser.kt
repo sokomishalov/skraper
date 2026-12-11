@@ -37,7 +37,7 @@ internal object LinkedinParser {
 
     private val POST_TYPES = setOf("SocialMediaPosting", "DiscussionForumPosting", "Article")
     private val ACTIVITY_ID = Regex("""activity-(\d+)""")
-    private val FOLLOWERS = Regex("""([\d,.\s]+[kKmM]?)\s+followers""")
+    private val FOLLOWERS = Regex("""([\d,.\s]+[kKmM]?)\+?\s+followers""")
 
     /** @property path `company/<slug>` or `in/<user>` */
     data class Target(val path: String) {
@@ -47,7 +47,7 @@ internal object LinkedinParser {
 
     /** Maps a LinkedIn company (`/company/<slug>`) or profile (`/in/<user>`) url or path to a [Target]. */
     fun parseTarget(url: String): Target? {
-        val path = url.substringBefore('?').let { runCatching { URI(it).path }.getOrNull() ?: it }.orEmpty()
+        val path = url.substringBefore('?').let { runCatching { URI(it).path }.getOrNull() ?: return null }.orEmpty()
         val segments = path.split('/').filter { it.isNotBlank() }
         val kind = segments.getOrNull(0)?.takeIf { it == "company" || it == "in" } ?: return null
         val name = segments.getOrNull(1) ?: return null

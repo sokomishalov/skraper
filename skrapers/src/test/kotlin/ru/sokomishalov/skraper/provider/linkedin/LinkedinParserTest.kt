@@ -105,4 +105,17 @@ class LinkedinParserTest {
         assertEquals("in/williamhgates", LinkedinParser.parseTarget("/in/williamhgates/")?.path)
         assertNull(LinkedinParser.parseTarget("https://www.linkedin.com/feed/"))
     }
+
+    @Test
+    fun `parsePageInfo reads follower count with plus sign`() {
+        val html = """<html><head><meta property="og:description" content="Acme | 500+ followers on LinkedIn. Hello."><meta property="og:url" content="https://www.linkedin.com/company/acme">
+            <script type="application/ld+json">{"@type":"Organization","name":"Acme","url":"https://www.linkedin.com/company/acme"}</script></head></html>"""
+
+        assertEquals(500, LinkedinParser.parsePageInfo(html)?.statistics?.followers)
+    }
+
+    @Test
+    fun `parseTarget returns null for unparsable url`() {
+        assertNull(LinkedinParser.parseTarget("https://www.linkedin.com/company/micro soft"))
+    }
 }
