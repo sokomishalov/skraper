@@ -17,7 +17,8 @@
 
 package ru.sokomishalov.skraper.cli
 
-import com.github.ajalt.mordant.TermColors
+import com.github.ajalt.mordant.rendering.TextColors.*
+import com.github.ajalt.mordant.terminal.Terminal
 import com.xenomachina.argparser.ArgParser
 import com.xenomachina.argparser.mainBody
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -44,7 +45,7 @@ fun main(args: Array<String>) = mainBody(columns = 100) {
     log { "$toolName started" }
 
     val posts = runBlocking {
-        ProgressBar(with(t) { yellow("Fetching posts") }, parsedArgs.limit.toLong()).use { pb ->
+        ProgressBar(t.render(yellow("Fetching posts")), parsedArgs.limit.toLong()).use { pb ->
             parsedArgs
                 .skraper
                 .getPosts("/${parsedArgs.path.removePrefix("/")}")
@@ -71,7 +72,7 @@ private fun List<Post>.persistMedia(parsedArgs: Args) {
     }
     val targetDir = File("${root}/${provider}/${requestedPath}").apply { mkdirs() }
 
-    ProgressBar(with(t) { yellow("Fetching media") }, size.toLong()).use { pb ->
+    ProgressBar(t.render(yellow("Fetching media")), size.toLong()).use { pb ->
         runBlocking(context = Executors.newFixedThreadPool(parsedArgs.threads).asCoroutineDispatcher()) {
             flatMap { post ->
                 post.media.mapIndexed { index, media ->
@@ -132,13 +133,9 @@ private fun extractCurrentVersion(): String? {
     }.getOrNull()
 }
 
-private val toolName get() = with(t) {
-    "${green("Skraper")}${extractCurrentVersion()?.let { " ${magenta(it)}" }.orEmpty()}"
-}
+private val toolName get() = "${green("Skraper")}${extractCurrentVersion()?.let { " ${magenta(it)}" }.orEmpty()}"
 
-private inline fun log(msg: TermColors.() -> String) = with(t) {
-    println(msg())
-}
+private inline fun log(msg: () -> String) = t.println(msg())
 
 @JvmField
-val t = TermColors()
+val t = Terminal()
