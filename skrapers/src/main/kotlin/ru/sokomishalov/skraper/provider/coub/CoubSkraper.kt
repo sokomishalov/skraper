@@ -16,6 +16,7 @@
 package ru.sokomishalov.skraper.provider.coub
 
 import com.fasterxml.jackson.databind.JsonNode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import ru.sokomishalov.skraper.Skraper
@@ -62,9 +63,13 @@ class CoubSkraper(
     private suspend fun resolveDirectVideo(media: Video): Video? {
         val permalink = media.url.substringBefore("?").trimEnd('/').substringAfterLast("/view/", "").substringBefore("/")
             .takeIf { it.isNotBlank() } ?: return null
-        val video = runCatching {
+        val video = try {
             CoubParser.parseVideo(client.fetchJson(HttpRequest(url = BASE_URL.buildFullURL(path = "/api/v2/coubs/$permalink"))))
-        }.getOrNull() ?: return null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return null
         return media.copy(url = video.url, aspectRatio = video.aspectRatio ?: media.aspectRatio, duration = video.duration ?: media.duration, thumbnail = video.thumbnail ?: media.thumbnail)
     }
 

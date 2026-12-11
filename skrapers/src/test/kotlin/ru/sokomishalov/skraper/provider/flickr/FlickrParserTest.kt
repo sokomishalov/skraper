@@ -98,13 +98,13 @@ class FlickrParserTest {
 
     @Test
     fun `parseSiteKey reads the key from page script`() {
-        assertEquals("498cf83a1913dfb1153b5b296f773203", FlickrParser.parseSiteKey(fixture("flickr/explore-site-key.html")))
+        assertEquals("0123456789abcdef0123456789abcdef", FlickrParser.parseSiteKey(fixture("flickr/explore-site-key.html")))
         assertNull(FlickrParser.parseSiteKey("<html>no key</html>"))
         assertNull(FlickrParser.parseSiteKey(null))
     }
 
     @Test
-    fun `isStaleKey detects the invalid api key error only`() {
+    fun `isInvalidKey detects the invalid api key error only`() {
         assertTrue(FlickrParser.isInvalidKey("""{"stat":"fail","code":100,"message":"Invalid API Key (Key not found)"}""".readJsonNodes()))
         assertFalse(FlickrParser.isInvalidKey("""{"stat":"fail","code":1,"message":"User not found"}""".readJsonNodes()))
         assertFalse(FlickrParser.isInvalidKey(photos))

@@ -16,6 +16,7 @@
 package ru.sokomishalov.skraper.provider.instagram
 
 import com.fasterxml.jackson.databind.JsonNode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import ru.sokomishalov.skraper.Skraper
@@ -45,9 +46,13 @@ open class InstagramSkraper @JvmOverloads constructor(
 
     override suspend fun getPageInfo(path: String): PageInfo? {
         if (!path.isTagPath()) {
-            val profile = runCatching {
+            val profile = try {
                 client.fetchDocument(HttpRequest(url = PROFILE_BASE_URL.buildFullURL(path = path.substringBefore("?")), headers = CRAWLER_HEADERS))
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             InstagramParser.parseProfilePage(profile)?.let { return it }
         }
 
