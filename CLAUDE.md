@@ -48,17 +48,17 @@ Providers scrape by: fetching HTML (jsoup) or JSON APIs, parsing content, emitti
 ### HTTP Client
 
 Pluggable `SkraperClient` interface with optional implementations:
-- `DefaultBlockingSkraperClient` (JDK, fallback)
+- `JdkSkraperClient` (JDK `HttpURLConnection`, fallback; `DefaultBlockingSkraperClient` is its default-config instance)
 - `OkHttpSkraperClient` (OkHttp3)
 - `SpringReactiveSkraperClient` (Spring WebFlux)
 - `KtorSkraperClient` (Ktor, used in tests)
 
-Proxy and retries: `Skrapers.configure(SkraperClientConfig(proxy = ProxyConfig.parse("http://user:pass@host:port")), retries = 3)` rebuilds the client (wrapped in `RetryingSkraperClient`) and the providers. Matrix: OkHttp = HTTP(S) with auth, SOCKS without credentials; JDK = HTTP with auth (HTTPS tunnelling Basic needs `-Djdk.http.auth.tunneling.disabledSchemes=`), SOCKS without credentials; Spring = HTTP(S) with auth, no SOCKS; Ktor = unauthenticated HTTP only. ffmpeg downloads (HLS/webm) get `-http_proxy` for HTTP proxies; SOCKS is not applied to ffmpeg. Downloads fail on non-2xx and never save an HTML page as media.
+Proxy and retries: `Skrapers.configure(SkraperClientConfig(proxy = ProxyConfig.parse("http://user:pass@host:port")), retries = 3)` rebuilds the client (wrapped in `RetryingSkraperClient`) and the providers. Matrix: OkHttp = HTTP(S) with auth, SOCKS without credentials; JDK = HTTP with auth (HTTPS tunnelling Basic needs `-Djdk.http.auth.tunneling.disabledSchemes=`), SOCKS without credentials; Spring = HTTP(S) with auth, no SOCKS; Ktor = unauthenticated HTTP only. Unsupported combinations (e.g. SOCKS with credentials) throw `UnsupportedOperationException`, never silently drop settings. `https://` proxy urls are plain-text HTTP CONNECT proxies. ffmpeg downloads (HLS/webm) use HTTP proxies (`FfmpegCliRunner` moves `-http_proxy` into the `http_proxy` env var) and throw `IOException` with a SOCKS proxy. Downloads fail on non-2xx, on a non-zero ffmpeg exit and on HTML instead of media; file names and extensions are sanitized and the target must stay inside `destDir`. `request()` returns 4xx/5xx responses (every client), `download()` throws `HttpStatusException`.
 
 ### Data Models
 
-- `Post(id, text, publishedAt, statistics, media)`
-- `PageInfo(nick, name, description, statistics, avatar, cover)`
+- `Post(id, text, publishedAt, statistics, media, url, author)`; `Author(nick, name, url, avatar)`
+- `PageInfo(nick, name, description, statistics, avatar, cover, url)`
 - `Media` sealed class: `Image`, `Video`, `Audio`, `UnknownMedia`
 
 ## Providers (30 total)

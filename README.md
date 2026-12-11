@@ -82,13 +82,19 @@ Or from the cli: `./skraper --proxy http://user:pass@host:port reddit /r/memes`.
 
 Proxy support by client:
 
-- JDK `DefaultBlockingSkraperClient`: HTTP with authorization (Basic over HTTPS tunnelling requires
-  `-Djdk.http.auth.tunneling.disabledSchemes=`), SOCKS without credentials
-- `OkHttpSkraperClient`: HTTP(S) with authorization, SOCKS without credentials
+- `JdkSkraperClient` (the JDK fallback; `DefaultBlockingSkraperClient` is its no-proxy default instance): HTTP with
+  authorization (Basic over HTTPS tunnelling requires `-Djdk.http.auth.tunneling.disabledSchemes=`), SOCKS without
+  credentials (an authenticated SOCKS proxy is refused with `UnsupportedOperationException`)
+- `OkHttpSkraperClient`: HTTP(S) with authorization, SOCKS without credentials (an authenticated SOCKS proxy is refused)
 - `SpringReactiveSkraperClient`: HTTP(S) with authorization, no SOCKS; requires `spring-context` on the classpath (Spring 6.1+)
 - `KtorSkraperClient`: unauthenticated HTTP proxies only, use OkHttp for anything else
 
-ffmpeg downloads (HLS/webm) get `-http_proxy` for HTTP proxies; SOCKS proxies are not applied to ffmpeg (it connects directly).
+An `https://` proxy url is an alias of `http://`: the proxy itself is an HTTP CONNECT proxy reached in plain text
+(https targets are still tunnelled end-to-end, but the proxy credentials are not encrypted on the way to the proxy).
+
+ffmpeg downloads (HLS/webm) use HTTP proxies too (the built-in runner passes the proxy in the `http_proxy` environment
+variable, so credentials don't show up in the process list). With a SOCKS proxy they fail with an `IOException`
+instead of connecting directly, because ffmpeg can't use SOCKS for them.
 
 # Bugs
 
@@ -134,7 +140,7 @@ usage: [-h] TARGET... [-n LIMIT] [-t TYPE] [-o OUTPUT] [--stdout] [-m] [--info]
   -m, --media-only              scrape media only
   --info                        print page info instead of posts
   --since SINCE                 stop at the first post older than this ISO-8601 date or instant
-  --proxy PROXY                 scheme://[user:password@]host:port (http, https, socks, socks5)
+  --proxy PROXY                 scheme://[user:password@]host:port (http, https, socks, socks5; SOCKS without credentials)
   --timeout TIMEOUT             connect and read timeout in seconds
   --parallel-downloads N        amount of parallel downloads with --media-only (4 by default)
 ```
