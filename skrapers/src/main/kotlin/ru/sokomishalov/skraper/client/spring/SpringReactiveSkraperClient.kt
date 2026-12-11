@@ -60,18 +60,24 @@ class SpringReactiveSkraperClient(
     }
 
     companion object {
+        /**
+         * Built on first access only: the default reactor-netty connector needs spring-context
+         * (SmartLifecycle) since Spring 6.1, so a client built from a custom [WebClient] must not trigger it.
+         */
         @JvmStatic
-        val DEFAULT_CLIENT: WebClient = WebClient
-            .builder()
-            .exchangeStrategies(ExchangeStrategies
+        val DEFAULT_CLIENT: WebClient by lazy {
+            WebClient
                 .builder()
-                .codecs { cc ->
-                    cc.defaultCodecs().apply {
-                        maxInMemorySize(-1)
+                .exchangeStrategies(ExchangeStrategies
+                    .builder()
+                    .codecs { cc ->
+                        cc.defaultCodecs().apply {
+                            maxInMemorySize(-1)
+                        }
                     }
-                }
+                    .build()
+                )
                 .build()
-            )
-            .build()
+        }
     }
 }

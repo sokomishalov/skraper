@@ -160,11 +160,15 @@
                     <artifactId>license-maven-plugin</artifactId>
                     <version>${license-plugin.version}</version>
                     <configuration>
-                        <header>header.txt</header>
-                        <includes>
-                            <include>**/*.kt</include>
-                            <include>**/*.java</include>
-                        </includes>
+                        <licenseSets>
+                            <licenseSet>
+                                <header>header.txt</header>
+                                <includes>
+                                    <include>**/*.kt</include>
+                                    <include>**/*.java</include>
+                                </includes>
+                            </licenseSet>
+                        </licenseSets>
                     </configuration>
                 </plugin>
             </plugins>

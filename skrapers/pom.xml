@@ -61,6 +61,14 @@
         </dependency>
 
         <dependency>
+            <!-- WebClient's ReactorClientHttpConnector implements SmartLifecycle since Spring 6.1 -->
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <version>${spring.version}</version>
+            <optional>true</optional>
+        </dependency>
+
+        <dependency>
             <groupId>org.jetbrains.kotlinx</groupId>
             <artifactId>kotlinx-coroutines-reactor</artifactId>
             <version>${kotlinx-coroutines.version}</version>
@@ -107,14 +115,6 @@
             <groupId>io.ktor</groupId>
             <artifactId>ktor-client-cio-jvm</artifactId>
             <version>${ktor.version}</version>
-            <scope>test</scope>
-        </dependency>
-
-        <dependency>
-            <!-- ReactorClientHttpConnector implements SmartLifecycle since Spring 6.1 -->
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-context</artifactId>
-            <version>${spring.version}</version>
             <scope>test</scope>
         </dependency>
 
