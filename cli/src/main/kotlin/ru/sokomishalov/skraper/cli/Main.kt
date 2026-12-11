@@ -32,7 +32,6 @@ import kotlinx.coroutines.runBlocking
 import me.tongfei.progressbar.ProgressBar
 import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
-import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.model.Post
 import java.io.File
 import java.time.Instant
@@ -89,9 +88,7 @@ private class Request(
 
 private fun Args.toRequest(): Request {
     val since = since?.let { parseSince(it) }
-    val config = SkraperClientConfig(proxy = parseProxyOption(proxy)).let { base ->
-        parseTimeout(timeout)?.let { base.copy(connectTimeout = it, readTimeout = it) } ?: base
-    }
+    val config = buildClientConfig(proxy, timeout)
     require(!(onlyMedia && toStdout)) { "--media-only needs a directory, it cannot be combined with stdout output" }
     require(!(onlyMedia && info)) { "--media-only cannot be combined with --info" }
     require(!info || outputType != Serialization.CSV) { "--info does not support csv output, use log, json, xml or yaml" }
@@ -124,7 +121,7 @@ private fun Request.fetchPosts(parsedArgs: Args): List<Post> = runBlocking {
     ProgressBar(t.render(yellow("Fetching posts")), parsedArgs.limit.toLong()).use { pb ->
         when (target) {
             is Target.ByUrl -> Skrapers.getPosts(target.url)
-            is Target.ByProvider -> skraper.getPosts("/${target.path.removePrefix("/")}")
+            is Target.ByProvider -> skraper.getPosts(target.requestPath)
         }
             .takeSince(since)
             .take(parsedArgs.limit)
@@ -137,7 +134,7 @@ private fun Request.persistInfo(parsedArgs: Args): Int {
     val info = runBlocking {
         when (target) {
             is Target.ByUrl -> Skrapers.getPageInfo(target.url)
-            is Target.ByProvider -> skraper.getPageInfo("/${target.path.removePrefix("/")}")
+            is Target.ByProvider -> skraper.getPageInfo(target.requestPath)
         }
     }
     if (info == null) {

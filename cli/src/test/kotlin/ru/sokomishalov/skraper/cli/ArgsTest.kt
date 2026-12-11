@@ -92,4 +92,20 @@ class ArgsTest {
         assertFailsWith<IllegalArgumentException> { parseTimeout("abc") }
         assertEquals(java.time.Duration.ofSeconds(15), parseTimeout("15"))
     }
+
+    @Test
+    fun `buildClientConfig combines proxy and timeout`() {
+        val config = buildClientConfig("socks5://u:p@127.0.0.1:1080", "7")
+        assertEquals(ru.sokomishalov.skraper.client.ProxyType.SOCKS, config.proxy?.type)
+        assertEquals("u", config.proxy?.username)
+        assertEquals(java.time.Duration.ofSeconds(7), config.connectTimeout)
+        assertEquals(java.time.Duration.ofSeconds(7), config.readTimeout)
+        assertEquals(ru.sokomishalov.skraper.client.SkraperClientConfig(), buildClientConfig(null, null))
+    }
+
+    @Test
+    fun `json output writes instants as iso strings`() {
+        val json = Serialization.JSON.run { listOf(Post(id = "1", publishedAt = Instant.parse("2026-12-01T10:00:00Z"))).serialize() }
+        assertTrue(json.contains("\"2026-12-01T10:00:00Z\""), json)
+    }
 }

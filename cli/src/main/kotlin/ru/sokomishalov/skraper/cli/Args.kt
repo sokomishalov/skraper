@@ -23,6 +23,7 @@ import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.cli.Serialization.LOG
 import ru.sokomishalov.skraper.client.ProxyConfig
+import ru.sokomishalov.skraper.client.SkraperClientConfig
 import ru.sokomishalov.skraper.model.Post
 import java.io.File
 import java.time.Duration
@@ -155,3 +156,10 @@ internal fun parseTimeout(value: String?): Duration? {
     require(seconds != null && seconds > 0) { "Invalid --timeout value '$value', expected positive amount of seconds" }
     return Duration.ofSeconds(seconds)
 }
+
+internal fun buildClientConfig(proxy: String?, timeout: String?): SkraperClientConfig {
+    val base = SkraperClientConfig(proxy = parseProxyOption(proxy))
+    return parseTimeout(timeout)?.let { base.copy(connectTimeout = it, readTimeout = it) } ?: base
+}
+
+internal val Target.ByProvider.requestPath: String get() = "/${path.removePrefix("/")}"
