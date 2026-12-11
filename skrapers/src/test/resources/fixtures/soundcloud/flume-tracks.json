@@ -1,0 +1,303 @@
+{
+ "collection": [
+  {
+   "artwork_url": "https://i1.sndcdn.com/artworks-bvBQ1BhZQSM2-0-large.jpg",
+   "caption": null,
+   "commentable": true,
+   "comment_count": 23,
+   "created_at": "2025-06-26T13:01:21Z",
+   "description": null,
+   "downloadable": false,
+   "download_count": 0,
+   "duration": 30000,
+   "full_duration": 125780,
+   "embeddable_by": "all",
+   "genre": "Electronic",
+   "has_downloads_left": false,
+   "id": 2119863225,
+   "kind": "track",
+   "label_name": "Flume",
+   "last_modified": "2025-09-13T03:28:11Z",
+   "license": "all-rights-reserved",
+   "likes_count": 1155,
+   "permalink": "all-of-the-worlds",
+   "permalink_url": "https://soundcloud.com/flume/all-of-the-worlds",
+   "playback_count": 38398,
+   "public": true,
+   "publisher_metadata": {
+    "id": 2119863225,
+    "urn": "soundcloud:tracks:2119863225",
+    "artist": "Emma Louise, Flume",
+    "album_title": "DUMB",
+    "contains_music": true,
+    "upc_or_ean": "5034644763842",
+    "isrc": "US38Y2548239",
+    "explicit": false,
+    "p_line": "2025 Flume",
+    "p_line_for_display": "℗ 2025 Flume",
+    "c_line": "2025 Flume",
+    "c_line_for_display": "© 2025 Flume",
+    "writer_composer": "Harley Streten, Emma Louise Lobb",
+    "release_title": "All Of The Worlds"
+   },
+   "purchase_title": null,
+   "purchase_url": null,
+   "release_date": "2025-08-22T00:00:00Z",
+   "reposts_count": 91,
+   "secret_token": null,
+   "sharing": "public",
+   "state": "finished",
+   "streamable": true,
+   "tag_list": "",
+   "title": "All Of The Worlds",
+   "uri": "https://api.soundcloud.com/tracks/soundcloud%3Atracks%3A2119863225",
+   "urn": "soundcloud:tracks:2119863225",
+   "user_id": 2976616,
+   "visuals": null,
+   "waveform_url": "https://wave.sndcdn.com/0AX3G8zwAkiV_m.json",
+   "display_date": "2025-08-22T00:00:00Z",
+   "media": {
+    "transcodings": [
+     {
+      "url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:2119863225/2539b36b-a421-48fc-b5ff-02333eb60685/preview/hls",
+      "preset": "mp3_1_0",
+      "duration": 30000,
+      "snipped": true,
+      "format": {
+       "protocol": "hls",
+       "mime_type": "audio/mpeg"
+      },
+      "quality": "sq",
+      "is_legacy_transcoding": true
+     },
+     {
+      "url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:2119863225/2539b36b-a421-48fc-b5ff-02333eb60685/preview/progressive",
+      "preset": "mp3_1_0",
+      "duration": 30000,
+      "snipped": true,
+      "format": {
+       "protocol": "progressive",
+       "mime_type": "audio/mpeg"
+      },
+      "quality": "sq",
+      "is_legacy_transcoding": true
+     }
+    ]
+   },
+   "station_permalink": "track-stations:2119863225",
+   "track_authorization": "SCRUBBED_TRACK_AUTHORIZATION",
+   "monetization_model": "NOT_APPLICABLE",
+   "policy": "SNIP",
+   "user": {
+    "avatar_url": "https://i1.sndcdn.com/avatars-sAZPcKyZpXJ0J0u5-JHfNSg-large.jpg",
+    "followers_count": 2229350,
+    "id": 2976616,
+    "kind": "user",
+    "permalink": "flume",
+    "permalink_url": "https://soundcloud.com/flume",
+    "urn": "soundcloud:users:2976616",
+    "username": "Flume"
+   }
+  },
+  {
+   "artwork_url": "https://i1.sndcdn.com/artworks-wu5UUJhLSWSO-0-large.jpg",
+   "caption": null,
+   "commentable": true,
+   "comment_count": 5,
+   "created_at": "2025-06-26T13:00:44Z",
+   "description": null,
+   "downloadable": false,
+   "download_count": 0,
+   "duration": 30000,
+   "full_duration": 251638,
+   "embeddable_by": "all",
+   "genre": "Electronic",
+   "has_downloads_left": false,
+   "id": 2119862232,
+   "kind": "track",
+   "label_name": "Flume",
+   "last_modified": "2025-09-13T03:30:08Z",
+   "license": "all-rights-reserved",
+   "likes_count": 686,
+   "permalink": "feel-ur-love",
+   "permalink_url": "https://soundcloud.com/flume/feel-ur-love",
+   "playback_count": 26896,
+   "public": true,
+   "publisher_metadata": {
+    "id": 2119862232,
+    "urn": "soundcloud:tracks:2119862232",
+    "artist": "Emma Louise, Flume",
+    "album_title": "DUMB",
+    "contains_music": true,
+    "upc_or_ean": "5034644763842",
+    "isrc": "US38Y2548242",
+    "explicit": false,
+    "p_line": "2025 Flume",
+    "p_line_for_display": "℗ 2025 Flume",
+    "c_line": "2025 Flume",
+    "c_line_for_display": "© 2025 Flume",
+    "writer_composer": "Harley Streten, Emma Louise Lobb",
+    "release_title": "Feel Ur Love"
+   },
+   "purchase_title": null,
+   "purchase_url": null,
+   "release_date": "2025-08-22T00:00:00Z",
+   "reposts_count": 17,
+   "secret_token": null,
+   "sharing": "public",
+   "state": "finished",
+   "streamable": true,
+   "tag_list": "",
+   "title": "Feel Ur Love",
+   "uri": "https://api.soundcloud.com/tracks/soundcloud%3Atracks%3A2119862232",
+   "urn": "soundcloud:tracks:2119862232",
+   "user_id": 2976616,
+   "visuals": null,
+   "waveform_url": "https://wave.sndcdn.com/YLJYjhEwU6KR_m.json",
+   "display_date": "2025-08-22T00:00:00Z",
+   "media": {
+    "transcodings": [
+     {
+      "url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:2119862232/60e663b4-dd75-4dac-8d4c-fbfee04a6767/preview/hls",
+      "preset": "mp3_1_0",
+      "duration": 30000,
+      "snipped": true,
+      "format": {
+       "protocol": "hls",
+       "mime_type": "audio/mpeg"
+      },
+      "quality": "sq",
+      "is_legacy_transcoding": true
+     },
+     {
+      "url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:2119862232/60e663b4-dd75-4dac-8d4c-fbfee04a6767/preview/progressive",
+      "preset": "mp3_1_0",
+      "duration": 30000,
+      "snipped": true,
+      "format": {
+       "protocol": "progressive",
+       "mime_type": "audio/mpeg"
+      },
+      "quality": "sq",
+      "is_legacy_transcoding": true
+     }
+    ]
+   },
+   "station_permalink": "track-stations:2119862232",
+   "track_authorization": "SCRUBBED_TRACK_AUTHORIZATION",
+   "monetization_model": "NOT_APPLICABLE",
+   "policy": "SNIP",
+   "user": {
+    "avatar_url": "https://i1.sndcdn.com/avatars-sAZPcKyZpXJ0J0u5-JHfNSg-large.jpg",
+    "followers_count": 2229350,
+    "id": 2976616,
+    "kind": "user",
+    "permalink": "flume",
+    "permalink_url": "https://soundcloud.com/flume",
+    "urn": "soundcloud:users:2976616",
+    "username": "Flume"
+   }
+  },
+  {
+   "artwork_url": "https://i1.sndcdn.com/artworks-Q9IHaLfQvfvn-0-large.jpg",
+   "caption": null,
+   "commentable": true,
+   "comment_count": 17,
+   "created_at": "2025-06-26T12:59:27Z",
+   "description": null,
+   "downloadable": false,
+   "download_count": 0,
+   "duration": 30000,
+   "full_duration": 151144,
+   "embeddable_by": "all",
+   "genre": "Electronic",
+   "has_downloads_left": false,
+   "id": 2119859952,
+   "kind": "track",
+   "label_name": "Flume",
+   "last_modified": "2025-09-13T03:30:33Z",
+   "license": "all-rights-reserved",
+   "likes_count": 1104,
+   "permalink": "whenever-you-want",
+   "permalink_url": "https://soundcloud.com/flume/whenever-you-want",
+   "playback_count": 32046,
+   "public": true,
+   "publisher_metadata": {
+    "id": 2119859952,
+    "urn": "soundcloud:tracks:2119859952",
+    "artist": "Emma Louise, Flume",
+    "album_title": "DUMB",
+    "contains_music": true,
+    "upc_or_ean": "5034644763842",
+    "isrc": "US38Y2548245",
+    "explicit": false,
+    "p_line": "2025 Flume",
+    "p_line_for_display": "℗ 2025 Flume",
+    "c_line": "2025 Flume",
+    "c_line_for_display": "© 2025 Flume",
+    "writer_composer": "Harley Streten, Emma Louise Lobb",
+    "release_title": "Whenever You Want"
+   },
+   "purchase_title": null,
+   "purchase_url": null,
+   "release_date": "2025-08-22T00:00:00Z",
+   "reposts_count": 43,
+   "secret_token": null,
+   "sharing": "public",
+   "state": "finished",
+   "streamable": true,
+   "tag_list": "",
+   "title": "Whenever You Want",
+   "uri": "https://api.soundcloud.com/tracks/soundcloud%3Atracks%3A2119859952",
+   "urn": "soundcloud:tracks:2119859952",
+   "user_id": 2976616,
+   "visuals": null,
+   "waveform_url": "https://wave.sndcdn.com/oVaJ5ZfqvJSB_m.json",
+   "display_date": "2025-08-22T00:00:00Z",
+   "media": {
+    "transcodings": [
+     {
+      "url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:2119859952/a7e33846-ff30-4d1a-a785-93ef12d0150d/preview/hls",
+      "preset": "mp3_1_0",
+      "duration": 30000,
+      "snipped": true,
+      "format": {
+       "protocol": "hls",
+       "mime_type": "audio/mpeg"
+      },
+      "quality": "sq",
+      "is_legacy_transcoding": true
+     },
+     {
+      "url": "https://api-v2.soundcloud.com/media/soundcloud:tracks:2119859952/a7e33846-ff30-4d1a-a785-93ef12d0150d/preview/progressive",
+      "preset": "mp3_1_0",
+      "duration": 30000,
+      "snipped": true,
+      "format": {
+       "protocol": "progressive",
+       "mime_type": "audio/mpeg"
+      },
+      "quality": "sq",
+      "is_legacy_transcoding": true
+     }
+    ]
+   },
+   "station_permalink": "track-stations:2119859952",
+   "track_authorization": "SCRUBBED_TRACK_AUTHORIZATION",
+   "monetization_model": "NOT_APPLICABLE",
+   "policy": "SNIP",
+   "user": {
+    "avatar_url": "https://i1.sndcdn.com/avatars-sAZPcKyZpXJ0J0u5-JHfNSg-large.jpg",
+    "followers_count": 2229350,
+    "id": 2976616,
+    "kind": "user",
+    "permalink": "flume",
+    "permalink_url": "https://soundcloud.com/flume",
+    "urn": "soundcloud:users:2976616",
+    "username": "Flume"
+   }
+  }
+ ],
+ "next_href": "https://api-v2.soundcloud.com/users/2976616/tracks?offset=2025-08-22T00%3A00%3A00.000Z%2Ctracks%2C00000000002119856187&limit=5",
+ "query_urn": null
+}

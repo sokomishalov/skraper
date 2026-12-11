@@ -28,6 +28,24 @@ import java.time.Instant
 internal object FlickrParser {
 
     private const val WEB_URL = "https://www.flickr.com"
+    private const val MAX_ANONYMOUS_WIDTH = 1024
+
+    private val SITE_KEY_REGEX = Regex("""site_key\s*=\s*"([0-9a-f]{16,})"""")
+
+    /**
+     * The public site API key flickr.com embeds in its pages (`root.YUI_config.flickr.api.site_key = "..."`).
+     * It rotates (roughly hourly), so it is discovered at runtime.
+     */
+    fun parseSiteKey(html: String?): String? {
+        return html?.let { SITE_KEY_REGEX.find(it) }?.groupValues?.get(1)
+    }
+
+    /**
+     * True for the `Invalid API Key` (code 100) failure, i.e. the cached site key went stale.
+     */
+    fun isInvalidKey(response: JsonNode?): Boolean {
+        return response?.getString("stat") == "fail" && response.getInt("code") == 100
+    }
 
     /**
      * NSID from a `flickr.urls.lookupUser` response.
@@ -54,9 +72,9 @@ internal object FlickrParser {
         val personNsid = personJson.getString("person.nsid")
 
         return PageInfo(
-            nick = personJson.getString("person.path_alias")
+            nick = personJson.getString("person.path_alias")?.takeIf { it.isNotBlank() }
                 ?: personJson.getString("person.username._content"),
-            name = personJson.getString("person.realname._content")
+            name = personJson.getString("person.realname._content")?.takeIf { it.isNotBlank() }
                 ?: personJson.getString("person.username._content"),
             description = personJson.getString("person.description._content"),
             statistics = PageStatistics(
@@ -71,10 +89,15 @@ internal object FlickrParser {
     }
 
     /**
-     * The largest size of a `flickr.photos.getSizes` response applied to [media], null when the response has no sizes.
+     * The largest downloadable size of a `flickr.photos.getSizes` response applied to [media], null when the response
+     * has no sizes. Sizes wider than [MAX_ANONYMOUS_WIDTH] ("Large 1600" and up, up to the original) are answered with
+     * HTTP 429 by the CDN to anonymous clients, so they are skipped.
      */
     fun parseBestSize(sizes: JsonNode?, media: Image): Image? {
-        val best = sizes?.get("sizes")?.get("size")?.toList().orEmpty().lastOrNull() ?: return null
+        val all = sizes?.get("sizes")?.get("size")?.toList().orEmpty()
+        val best = all.lastOrNull { (it.getString("width")?.toIntOrNull() ?: Int.MAX_VALUE) <= MAX_ANONYMOUS_WIDTH }
+            ?: all.firstOrNull()
+            ?: return null
         return media.copy(
             url = best.getString("source").orEmpty(),
             aspectRatio = run {

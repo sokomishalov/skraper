@@ -18,7 +18,6 @@ package ru.sokomishalov.skraper.provider.coub
 import com.fasterxml.jackson.databind.JsonNode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import org.jsoup.nodes.Document
 import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.client.*
@@ -42,7 +41,7 @@ class CoubSkraper(
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
-        return CoubParser.parsePageInfo(fetchPage(path))
+        return CoubParser.parsePageInfo(fetchChannel(path.removePrefix("/").substringBefore("/")))
     }
 
     override fun supports(url: String): Boolean {
@@ -51,13 +50,26 @@ class CoubSkraper(
 
     override suspend fun resolve(media: Media): Media {
         return when (media) {
-            is Video -> client.fetchOpenGraphMedia(media)
+            is Video -> resolveDirectVideo(media) ?: client.fetchOpenGraphMedia(media)
             else -> media
         }
     }
 
-    private suspend fun fetchPage(path: String): Document? {
-        return client.fetchDocument(HttpRequest(url = BASE_URL.buildFullURL(path = path)))
+    /**
+     * The coub JSON links the CDN file directly; the og:video share render (`tg.coub.com/media/share`) is generated
+     * on demand and takes more than a minute, so it is only the fallback.
+     */
+    private suspend fun resolveDirectVideo(media: Video): Video? {
+        val permalink = media.url.substringBefore("?").trimEnd('/').substringAfterLast("/view/", "").substringBefore("/")
+            .takeIf { it.isNotBlank() } ?: return null
+        val video = runCatching {
+            CoubParser.parseVideo(client.fetchJson(HttpRequest(url = BASE_URL.buildFullURL(path = "/api/v2/coubs/$permalink"))))
+        }.getOrNull() ?: return null
+        return media.copy(url = video.url, aspectRatio = video.aspectRatio ?: media.aspectRatio, duration = video.duration ?: media.duration, thumbnail = video.thumbnail ?: media.thumbnail)
+    }
+
+    private suspend fun fetchChannel(username: String): JsonNode? {
+        return client.fetchJson(HttpRequest(url = BASE_URL.buildFullURL(path = "/api/v2/channels/$username")))
     }
 
     private suspend fun fetchPosts(username: String, page: Int): JsonNode? {

@@ -22,6 +22,7 @@ import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
 import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.client.fetchDocument
 import ru.sokomishalov.skraper.client.fetchJson
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
@@ -43,6 +44,13 @@ open class InstagramSkraper @JvmOverloads constructor(
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
+        if (!path.isTagPath()) {
+            val profile = runCatching {
+                client.fetchDocument(HttpRequest(url = PROFILE_BASE_URL.buildFullURL(path = path.substringBefore("?")), headers = CRAWLER_HEADERS))
+            }.getOrNull()
+            InstagramParser.parseProfilePage(profile)?.let { return it }
+        }
+
         val nodes = fetchJsonNodes(path)
 
         return InstagramParser.parsePageInfo(nodes, isTag = path.isTagPath())
@@ -91,6 +99,13 @@ open class InstagramSkraper @JvmOverloads constructor(
         const val BASE_URL: String = "https://instagram.com"
         const val INFO_BASE_URL: String = "https://i.instagram.com"
         const val APP_ID: String = "936619743392459"
+        private const val PROFILE_BASE_URL = "https://www.instagram.com"
+
+        // browsers get an empty login-walled shell; crawlers get the og tags (name, counters, avatar)
+        private val CRAWLER_HEADERS = mapOf(
+            "User-Agent" to "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+            "Accept-Language" to "en-US,en;q=0.9",
+        )
         private val API_HEADERS = mapOf(
             "x-ig-app-id" to APP_ID,
             "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",

@@ -45,6 +45,10 @@ open class OdnoklassnikiSkraper @JvmOverloads constructor(
     }
 
     override suspend fun resolve(media: Media): Media {
+        if (media is Video) {
+            val page = runCatching { getPage(path = media.url.substringAfter("ok.ru")) }.getOrNull()
+            OdnoklassnikiParser.parseVideo(page, media)?.let { return it }
+        }
         return client.fetchOpenGraphMedia(media)
     }
 

@@ -1,0 +1,115 @@
+{
+ "exhaustive": {
+  "nbHits": true,
+  "typo": true
+ },
+ "exhaustiveNbHits": true,
+ "exhaustiveTypo": true,
+ "hits": [
+  {
+   "_tags": [
+    "story",
+    "author_theorchid",
+    "story_50852005",
+    "front_page"
+   ],
+   "author": "theorchid",
+   "created_at": "2026-12-11T12:28:05Z",
+   "created_at_i": 1796992085,
+   "num_comments": 534,
+   "objectID": "50852005",
+   "points": 1227,
+   "story_id": 50852005,
+   "title": "Dario Amodei wants to destroy open LLMs through the TRACE Act?",
+   "updated_at": "2026-12-11T16:06:57Z",
+   "url": "https://impidev.substack.com/p/anthropic-ceo-dario-amodei-wants"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_frownyface",
+    "story_50842081",
+    "front_page"
+   ],
+   "author": "frownyface",
+   "created_at": "2026-12-10T18:28:53Z",
+   "created_at_i": 1796927333,
+   "num_comments": 165,
+   "objectID": "50842081",
+   "points": 955,
+   "story_id": 50842081,
+   "title": "Evangelion UI",
+   "updated_at": "2026-12-11T16:06:57Z",
+   "url": "https://www.ff.bio/ui/evangelion"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_lxe",
+    "story_50848787",
+    "front_page"
+   ],
+   "author": "lxe",
+   "created_at": "2026-12-11T05:00:21Z",
+   "created_at_i": 1796965221,
+   "num_comments": 147,
+   "objectID": "50848787",
+   "points": 847,
+   "story_id": 50848787,
+   "story_text": "<a href=\"https:&#x2F;&#x2F;gwern.net&#x2F;doc&#x2F;cs&#x2F;security&#x2F;2001-12-02-treginaldgibbons-isyoursonacomputerhacker.html\" rel=\"nofollow\">https:&#x2F;&#x2F;gwern.net&#x2F;doc&#x2F;cs&#x2F;security&#x2F;2001-12-02-treginaldgibbon...</a>",
+   "title": "Is your son an open source AI hacker?",
+   "updated_at": "2026-12-11T16:06:57Z",
+   "url": "https://trustmebrocertificateauthority.com/doc/cs/security/2026-12-10-treginaldgibbons-isyoursonanopensourceaihacker.html"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_nick007",
+    "story_50843521",
+    "front_page"
+   ],
+   "author": "nick007",
+   "created_at": "2026-12-10T20:01:47Z",
+   "created_at_i": 1796932907,
+   "num_comments": 242,
+   "objectID": "50843521",
+   "points": 727,
+   "story_id": 50843521,
+   "title": "Attention really is all you need",
+   "updated_at": "2026-12-11T16:06:57Z",
+   "url": "https://nickalexander.org/attention-really-is-all-you-need.html"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_gwehrli",
+    "story_50843712",
+    "front_page"
+   ],
+   "author": "gwehrli",
+   "created_at": "2026-12-10T20:13:06Z",
+   "created_at_i": 1796933586,
+   "num_comments": 389,
+   "objectID": "50843712",
+   "points": 723,
+   "story_id": 50843712,
+   "title": "GitLab pushes a prompt injection to every instance",
+   "updated_at": "2026-12-11T16:06:57Z",
+   "url": "https://blog.dera.page/posts/gitlab-pushes-a-prompt-injection-to-every-instance/"
+  }
+ ],
+ "hitsPerPage": 5,
+ "nbHits": 30,
+ "nbPages": 6,
+ "page": 0,
+ "params": "hitsPerPage=5&tags=front_page&advancedSyntax=true&analyticsTags=backend",
+ "processingTimeMS": 1,
+ "processingTimingsMS": {
+  "_request": {
+   "roundTrip": 24
+  },
+  "total": 0
+ },
+ "query": "",
+ "serverTimeMS": 1
+}

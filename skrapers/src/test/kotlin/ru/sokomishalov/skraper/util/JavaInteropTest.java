@@ -20,18 +20,20 @@ import org.junit.jupiter.api.Test;
 import ru.sokomishalov.skraper.Skraper;
 import ru.sokomishalov.skraper.model.PageInfo;
 import ru.sokomishalov.skraper.model.Post;
-import ru.sokomishalov.skraper.provider.pikabu.PikabuSkraper;
+import ru.sokomishalov.skraper.provider.telegram.TelegramSkraper;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static ru.sokomishalov.skraper.util.JavaInterop.callBlocking;
 import static ru.sokomishalov.skraper.util.JavaInterop.limitedFlow;
 
 @Tag("live")
 public class JavaInteropTest {
-    private final Skraper checkSkraper = new PikabuSkraper();
-    private final String checkPath = "/best";
+    // a live provider that answers anonymously (the former Pikabu check is behind a DDoS-Guard challenge)
+    private final Skraper checkSkraper = new TelegramSkraper();
+    private final String checkPath = "/meduzalive";
 
     @Test
     void limitedFlowWorks() {
@@ -42,6 +44,7 @@ public class JavaInteropTest {
     @Test
     void callBlockingWorks() {
         PageInfo info = callBlocking(coroutine -> checkSkraper.getPageInfo(checkPath, coroutine));
+        assertNotNull(info);
         System.out.println(info);
     }
 }

@@ -30,6 +30,7 @@ class InstagramSkraperTest : AbstractSkraperTest() {
     private val tag: String = "photography"
 
     @Test
+    @Disabled("Instagram serves no anonymous post listing: i.instagram.com and www.instagram.com /api/v1/users/web_profile_info answer HTTP 404, /api/v1/feed/user HTTP 404, /graphql/query HTTP 401, the profile page is an empty login-walled shell (only the og tags reach crawlers)")
     fun `Check user posts`() {
         assertPosts { skraper.getUserPosts(username = username) }
     }

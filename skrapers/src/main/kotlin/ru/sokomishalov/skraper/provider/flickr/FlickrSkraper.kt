@@ -24,10 +24,14 @@ import ru.sokomishalov.skraper.client.HttpRequest
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.fetchJson
 import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
+import ru.sokomishalov.skraper.client.fetchString
+import ru.sokomishalov.skraper.internal.cache.ExpiringCache
+import ru.sokomishalov.skraper.internal.cache.withRetryOnStale
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
 import ru.sokomishalov.skraper.internal.net.host
 import ru.sokomishalov.skraper.model.*
 import java.net.URLEncoder
+import java.time.Duration
 
 
 /**
@@ -114,23 +118,42 @@ open class FlickrSkraper @JvmOverloads constructor(
     }
 
     private suspend fun apiRequest(method: String, params: Map<String, String>): JsonNode? {
-        val queryParams = mapOf(
-            "method" to method,
-            "format" to "json",
-            "nojsoncallback" to "1",
-            "api_key" to API_KEY,
-        ) + params
+        return SITE_KEYS.withRetryOnStale(SITE_KEY, loader = { fetchSiteKey() }) { key ->
+            val queryParams = mapOf(
+                "method" to method,
+                "format" to "json",
+                "nojsoncallback" to "1",
+                "hermes" to "1",
+                "hermesClient" to "1",
+                "api_key" to key,
+            ) + params
 
-        val url = API_BASE_URL + "?" + queryParams.entries.joinToString("&") {
-            "${URLEncoder.encode(it.key, "UTF-8")}=${URLEncoder.encode(it.value, "UTF-8")}"
+            val url = API_BASE_URL + "?" + queryParams.entries.joinToString("&") {
+                "${URLEncoder.encode(it.key, "UTF-8")}=${URLEncoder.encode(it.value, "UTF-8")}"
+            }
+            client.fetchJson(HttpRequest(url = url, headers = API_HEADERS))
+                ?.also { check(!FlickrParser.isInvalidKey(it)) { "Flickr site key rejected" } }
         }
-        return client.fetchJson(HttpRequest(url = url))
+    }
+
+    private suspend fun fetchSiteKey(): String {
+        val html = client.fetchString(HttpRequest(url = "$WEB_URL/explore", headers = API_HEADERS))
+        return FlickrParser.parseSiteKey(html) ?: error("Flickr site key not found")
     }
 
     companion object {
         const val BASE_URL: String = "https://flickr.com"
-        const val API_BASE_URL: String = "https://www.flickr.com/services/rest"
+        const val API_BASE_URL: String = "https://api.flickr.com/services/rest"
+        @Deprecated("Flickr rejects this key; the skraper discovers the site key at runtime")
         const val API_KEY: String = "720a980e589d79f6eed5691cfcee3f34"
         const val PHOTO_EXTRAS: String = "description,date_upload,views,url_l,url_m,url_s,count_faves,count_comments"
+
+        private const val WEB_URL = "https://www.flickr.com"
+        private const val USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+        private val API_HEADERS = mapOf("User-Agent" to USER_AGENT, "Accept-Language" to "en-US")
+
+        // flickr.com pages embed a rotating public "site key" (valid ~1h); the REST API accepts it with hermes=1&hermesClient=1
+        private const val SITE_KEY = "site"
+        private val SITE_KEYS = ExpiringCache<String, String>(ttl = Duration.ofMinutes(30))
     }
 }

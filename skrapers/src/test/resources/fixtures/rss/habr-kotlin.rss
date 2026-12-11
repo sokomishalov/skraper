@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" >
+
+  <channel>
+    <title><![CDATA[Все статьи подряд / Kotlin / Хабр]]></title>
+    <link>https://habr.com/ru/hubs/kotlin/articles/</link>
+    <description><![CDATA[Kotlin – статически типизированный язык программирования]]></description>
+    <language>ru</language>
+    <managingEditor>editor@habr.com</managingEditor>
+    <generator>habr.com</generator>
+    <pubDate>Fri, 11 Dec 2026 16:05:39 GMT</pubDate>
+    
+    
+      <image>
+        <link>https://habr.com/ru/</link>
+        <url>https://habrastorage.org/webt/ym/el/wk/ymelwk3zy1gawz4nkejl_-ammtc.png</url>
+        <title>Хабр</title>
+      </image>
+    
+
+    
+      
+        
+    
+    <item>
+      <title><![CDATA[От Android до ОС Аврора: перенос библиотеки на Kotlin Multiplatform и создание общего UI]]></title>
+      <guid isPermaLink="true">https://habr.com/ru/articles/1118468/</guid>
+      <link>https://habr.com/ru/articles/1118468/?utm_campaign=1118468&amp;utm_source=habrahabr&amp;utm_medium=rss</link>
+      <description><![CDATA[<img src="https://habrastorage.org/extt/fd/f2/06/fdf2061c2bb9d1bb37477f6304b7a5d0.jpg" /><p>В 2022 году для своего проекта умного дома я разработал небольшую Android-библиотеку Rusmeteo в Maven Central <a href="https://repo.maven.apache.org/maven2/ru/avicorp/rusmeteolibrary/1.0.0/" rel="noopener nofollow">https://repo.maven.apache.org/maven2/ru/avicorp/rusmeteolibrary/1.0.0/</a>, предназначенную для получения прогноза погоды с ресурса <a href="https://rusmeteo.net" rel="noopener nofollow">https://rusmeteo.net</a>, для моей локации оказался самый точный прогноз.<br> Со временем структура страниц погодного сервиса изменилась, парсер перестал работать, и библиотека потеряла актуальность. Спустя четыре года решил вернуться к этому проекту. Но вместо исправления старого Android-кода поставил перед собой  задачу — перевести библиотеку на Kotlin Multiplatform, обновить технологический стек и проверить её работу на четырёх платформах:</p> <a href="https://habr.com/ru/articles/1118468/?utm_campaign=1118468&amp;utm_source=habrahabr&amp;utm_medium=rss#habracut">Читать далее</a>]]></description>
+      
+      <pubDate>Thu, 10 Dec 2026 13:29:27 GMT</pubDate>
+      <dc:creator><![CDATA[avicorpvladimir]]></dc:creator>
+      
+      <category><![CDATA[kotlin multiplatform]]></category><category><![CDATA[composable]]></category><category><![CDATA[aurora]]></category><category><![CDATA[maven]]></category><category><![CDATA[android]]></category><category><![CDATA[ios]]></category><category><![CDATA[macos]]></category><category><![CDATA[ktor]]></category><category><![CDATA[library]]></category>
+    </item>
+<item>
+      <title><![CDATA[Pocket Koan: агент для Android на подписке OpenCode]]></title>
+      <guid isPermaLink="true">https://habr.com/ru/articles/1118456/</guid>
+      <link>https://habr.com/ru/articles/1118456/?utm_campaign=1118456&amp;utm_source=habrahabr&amp;utm_medium=rss</link>
+      <description><![CDATA[<img src="https://habrastorage.org/extt/ca/8d/9b/ca8d9bf8bcdac4c30bf0607397d1fdf5.png" /><p>Pocket Koan&nbsp;— приложение, в&nbsp;котором агент живёт целиком на&nbsp;телефоне: он вызывает модель, запускает Python, собирает Word и PDF, ищет в&nbsp;интернете. Ни ноутбука, ни сервера, ни удалённого воркспейса&nbsp;— один APK и один процесс. Мне было интересно, сколько агентской работы выдержит обычный Android‑смартфон. Модели идут по&nbsp;подписке OpenCode, так что&nbsp;нужен собственный ключ.</p> <a href="https://habr.com/ru/articles/1118456/?utm_campaign=1118456&amp;utm_source=habrahabr&amp;utm_medium=rss#habracut">Читать далее</a>]]></description>
+      
+      <pubDate>Thu, 10 Dec 2026 13:09:09 GMT</pubDate>
+      <dc:creator><![CDATA[strnb]]></dc:creator>
+      
+      <category><![CDATA[android]]></category><category><![CDATA[kotlin]]></category><category><![CDATA[llm]]></category><category><![CDATA[ai-агенты]]></category><category><![CDATA[python]]></category><category><![CDATA[sympy]]></category>
+    </item>
+<item>
+      <title><![CDATA[Что нового в Java 28 и что из этого заденет ваш код]]></title>
+      <guid isPermaLink="true">https://habr.com/ru/companies/spring_aio/articles/1117250/</guid>
+      <link>https://habr.com/ru/companies/spring_aio/articles/1117250/?utm_campaign=1117250&amp;utm_source=habrahabr&amp;utm_medium=rss</link>
+      <description><![CDATA[<img src="https://habrastorage.org/extt/fd/f9/49/fdf94970a75995c9999a358d9c6e0db2.jpg" /><p>Всем привет!</p><p>Кто-то только собирается на JDK 25 LTS, кто-то сидит на 17 или 21, а OpenJDK уже заморозил JDK 28. С 3 декабря он в <a href="https://openjdk.org/projects/jdk/28/">Rampdown Phase One</a>, так что новых JEP не будет, только исправления. Релиз 9 марта 2027 года.</p><p>Я прочитал все 12 JEP и <a href="https://inside.java/2026/10/27/quality-heads-up/">предупреждение Oracle о совместимости</a>, прогнал примеры на <a href="https://jdk.java.net/28/">EA-сборке JDK 28</a> и поднял на ней Spring Boot 4.2. Приложение упало на старте. Виноваты не value objects, а изменение, которого нет ни в одном JEP.</p><p><strong>Что в JDK 28 сломается, что станет лучше и что проверить до марта?</strong></p> <a href="https://habr.com/ru/articles/1117250/?utm_campaign=1117250&amp;utm_source=habrahabr&amp;utm_medium=rss#habracut">Читать далее</a>]]></description>
+      
+      <pubDate>Tue, 08 Dec 2026 08:17:13 GMT</pubDate>
+      <dc:creator><![CDATA[spring_aio (Spring АйО)]]></dc:creator>
+      
+      <category><![CDATA[java]]></category><category><![CDATA[kotlin]]></category><category><![CDATA[jdk]]></category><category><![CDATA[jdk 28]]></category><category><![CDATA[spring]]></category><category><![CDATA[spring boot]]></category><category><![CDATA[spring framework]]></category><category><![CDATA[spring-boot]]></category>
+    </item>
+<item>
+      <title><![CDATA[Возвращаем трассировку Quartz-задач, часть 2: незакрытый span, смена бриджа и повторяющиеся триггеры]]></title>
+      <guid isPermaLink="true">https://habr.com/ru/companies/domclick/articles/1109342/</guid>
+      <link>https://habr.com/ru/companies/domclick/articles/1109342/?utm_campaign=1109342&amp;utm_source=habrahabr&amp;utm_medium=rss</link>
+      <description><![CDATA[<img src="https://habrastorage.org/extt/0c/a3/f8/0ca3f88288709fb36b57bd7ab2e0e9b5.png" /><p>Привет! Меня зовут Александр Каненков, я backend-разработчик в Домклик. В <a href="https://habr.com/ru/companies/domclick/articles/1080082/">первой части</a> мы разбирались, почему после переезда на Spring Boot 3+ Quartz-задачи в логах выглядят как <code>[NoTrace, NoSpan]</code>, и собрали схему из трёх частей: захват trace-контекста при планировании, хранение W3C traceparent в <code>JobDataMap</code> и восстановление контекста в worker-потоке через <code>JobListener</code>. Такая схема работала, журналы это подтверждали, задачи выполнялись, <code>traceId</code> совпадал. А в трейс-бэкенде после первой части нашлись три проблемы.</p> <a href="https://habr.com/ru/articles/1109342/?utm_campaign=1109342&amp;utm_source=habrahabr&amp;utm_medium=rss#habracut">Читать далее</a>]]></description>
+      
+      <pubDate>Tue, 08 Dec 2026 08:00:40 GMT</pubDate>
+      <dc:creator><![CDATA[FictionalCharacter (Домклик)]]></dc:creator>
+      
+      <category><![CDATA[java]]></category><category><![CDATA[kotlin]]></category><category><![CDATA[spring boot]]></category><category><![CDATA[spring framework]]></category><category><![CDATA[логгирование]]></category><category><![CDATA[трассировка запросов]]></category><category><![CDATA[quartz]]></category><category><![CDATA[job-scheduler]]></category><category><![CDATA[трейсинг]]></category><category><![CDATA[spring]]></category>
+    </item>
+<item>
+      <title><![CDATA[Как устроен конвейер обработки документов в RAG-продукте]]></title>
+      <guid isPermaLink="true">https://habr.com/ru/articles/1116758/</guid>
+      <link>https://habr.com/ru/articles/1116758/?utm_campaign=1116758&amp;utm_source=habrahabr&amp;utm_medium=rss</link>
+      <description><![CDATA[<img src="https://habrastorage.org/extt/94/33/b0/9433b0a275a00a041070db019e3815c9.png" /><p>Вторая часть серии про Смысл.ИИ. Конвейер обработки документов в data-processor (Kotlin / Spring Boot): что происходит с файлом после загрузки, какие стадии обработки документа и артефакты, как Docling и Apache Doris дают индекс, по которому потом ищет агент.</p> <a href="https://habr.com/ru/articles/1116758/?utm_campaign=1116758&amp;utm_source=habrahabr&amp;utm_medium=rss#habracut">Читать далее</a>]]></description>
+      
+      <pubDate>Mon, 07 Dec 2026 08:02:46 GMT</pubDate>
+      <dc:creator><![CDATA[not_bad]]></dc:creator>
+      
+      <category><![CDATA[rag]]></category><category><![CDATA[langchain4j]]></category><category><![CDATA[kotlin]]></category><category><![CDATA[apache doris]]></category><category><![CDATA[jvm]]></category><category><![CDATA[docling]]></category>
+    </item>
+<item>
+      <title><![CDATA[Как прочитать пульсоксиметр на Nordic UART на Kotlin, опираясь только на открытые спецификации]]></title>
+      <guid isPermaLink="true">https://habr.com/ru/articles/1116212/</guid>
+      <link>https://habr.com/ru/articles/1116212/?utm_campaign=1116212&amp;utm_source=habrahabr&amp;utm_medium=rss</link>
+      <description><![CDATA[<p>Многие недорогие пульсоксиметры на палец не реализуют профиль Pulse Oximeter Bluetooth SIG (<code>0x1822</code>). Вместо этого они передают собственные двоичные кадры поверх Nordic UART (UUID сервиса <code>6E400001-b5a3-f393-e0a9-e50e24dcca9e</code>).</p><p>Нагрудные датчики Polar (например, H10) напротив отдают стандартный сервис Heart Rate (<code>0x180D</code>). Задача вроде одна — «подключить сенсор», — но подход к реализации совсем другой.</p><p>Ниже я рассказываю, как в Android-приложении, которое разрабатываю самостоятельно, писал парсеры, опираясь только на открытые спецификации и описания из открытых исходников. Принцип простой: не додумывать кадры неизвестного прибора. Сами парсеры лежат в модуле <code>:core</code> на Kotlin Multiplatform и проверяются юнит-тестами на JVM.</p> <a href="https://habr.com/ru/articles/1116212/?utm_campaign=1116212&amp;utm_source=habrahabr&amp;utm_medium=rss#habracut">Читать далее</a>]]></description>
+      
+      <pubDate>Sat, 05 Dec 2026 07:15:58 GMT</pubDate>
+      <dc:creator><![CDATA[Lunacode]]></dc:creator>
+      
+      <category><![CDATA[kotlin]]></category><category><![CDATA[android]]></category><category><![CDATA[bluetooth le]]></category><category><![CDATA[nordic uart]]></category><category><![CDATA[пульсоксиметр]]></category>
+    </item>
+  </channel>
+</rss>

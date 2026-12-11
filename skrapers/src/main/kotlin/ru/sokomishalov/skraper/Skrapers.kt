@@ -35,15 +35,25 @@ import ru.sokomishalov.skraper.internal.ffmpeg.FfmpegRunner
 import ru.sokomishalov.skraper.internal.ffmpeg.buildFfmpegCommand
 import ru.sokomishalov.skraper.internal.net.path
 import ru.sokomishalov.skraper.model.*
+import ru.sokomishalov.skraper.provider.bluesky.BlueskySkraper
 import ru.sokomishalov.skraper.provider.coub.CoubSkraper
+import ru.sokomishalov.skraper.provider.dzen.DzenSkraper
 import ru.sokomishalov.skraper.provider.facebook.FacebookSkraper
 import ru.sokomishalov.skraper.provider.flickr.FlickrSkraper
+import ru.sokomishalov.skraper.provider.habr.HabrSkraper
+import ru.sokomishalov.skraper.provider.hackernews.HackerNewsSkraper
 import ru.sokomishalov.skraper.provider.ifunny.IFunnySkraper
 import ru.sokomishalov.skraper.provider.instagram.InstagramSkraper
+import ru.sokomishalov.skraper.provider.linkedin.LinkedinSkraper
+import ru.sokomishalov.skraper.provider.mastodon.MastodonSkraper
 import ru.sokomishalov.skraper.provider.ninegag.NinegagSkraper
 import ru.sokomishalov.skraper.provider.odnoklassniki.OdnoklassnikiSkraper
 import ru.sokomishalov.skraper.provider.pikabu.PikabuSkraper
 import ru.sokomishalov.skraper.provider.pinterest.PinterestSkraper
+import ru.sokomishalov.skraper.provider.rss.RssSkraper
+import ru.sokomishalov.skraper.provider.soundcloud.SoundCloudSkraper
+import ru.sokomishalov.skraper.provider.rutube.RutubeSkraper
+import ru.sokomishalov.skraper.provider.substack.SubstackSkraper
 import ru.sokomishalov.skraper.provider.reddit.RedditSkraper
 import ru.sokomishalov.skraper.provider.telegram.TelegramSkraper
 import ru.sokomishalov.skraper.provider.tiktok.TikTokSkraper
@@ -52,6 +62,7 @@ import ru.sokomishalov.skraper.provider.twitch.TwitchSkraper
 import ru.sokomishalov.skraper.provider.twitter.TwitterSkraper
 import ru.sokomishalov.skraper.provider.vimeo.VimeoSkraper
 import ru.sokomishalov.skraper.provider.vk.VkSkraper
+import ru.sokomishalov.skraper.provider.weibo.WeiboSkraper
 import ru.sokomishalov.skraper.provider.youtube.YoutubeSkraper
 import java.io.File
 import java.util.*
@@ -295,6 +306,17 @@ object Skrapers {
             OdnoklassnikiSkraper(client),
             CoubSkraper(client),
             // new host-specific providers go here; MastodonSkraper and RssSkraper (domain-less, shape-based supports()) must stay the LAST two
+            BlueskySkraper(client),
+            HackerNewsSkraper(client),
+            SubstackSkraper(client),
+            HabrSkraper(client),
+            DzenSkraper(client),
+            RutubeSkraper(client),
+            LinkedinSkraper(client),
+            SoundCloudSkraper(client),
+            WeiboSkraper(client),
+            MastodonSkraper(client),
+            RssSkraper(client),
         )
 
         return spiSkrapers + knownSkrapers

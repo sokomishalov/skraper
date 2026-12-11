@@ -15,6 +15,7 @@
  */
 package ru.sokomishalov.skraper.provider.instagram
 
+import org.jsoup.Jsoup
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import ru.sokomishalov.skraper.fixture
@@ -23,8 +24,9 @@ import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Video
 
 /**
- * Instagram's web_profile_info endpoint currently answers 404 anonymously, so these fixtures are SYNTHETIC
- * (hand-written, same shape the parser reads), not captured responses.
+ * Instagram's web_profile_info endpoint currently answers 404 anonymously, so the `synthetic-*.json` fixtures are
+ * SYNTHETIC (hand-written, same shape the parser reads). `instagram-profile.html` is a real capture (og tags only) of
+ * `https://www.instagram.com/instagram/` fetched with a crawler user agent.
  */
 class InstagramParserTest {
 
@@ -90,5 +92,19 @@ class InstagramParserTest {
         assertTrue(InstagramParser.parsePosts(null, isTag = false).isEmpty())
         assertTrue(InstagramParser.parsePosts(tag, isTag = false).isEmpty())
         assertNull(InstagramParser.parsePageInfo(null, isTag = true))
+    }
+
+    @Test
+    fun `parseProfilePage maps the og tags a crawler user agent receives`() {
+        val info = InstagramParser.parseProfilePage(Jsoup.parse(fixture("instagram/instagram-profile.html")))!!
+
+        assertEquals("instagram", info.nick)
+        assertEquals("Instagram", info.name)
+        assertEquals(684_000_000, info.statistics?.followers)
+        assertEquals(185, info.statistics?.following)
+        assertEquals(8674, info.statistics?.posts)
+        assertTrue(info.avatar!!.url.startsWith("https://scontent.cdninstagram.com/"))
+        assertNull(InstagramParser.parseProfilePage(Jsoup.parse("<html><head></head></html>")))
+        assertNull(InstagramParser.parseProfilePage(null))
     }
 }

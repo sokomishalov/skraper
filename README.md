@@ -38,6 +38,17 @@ Current list of implemented sources:
 - [VK](https://vk.com)
 - [Odnoklassniki](https://ok.ru)
 - [Pikabu](https://pikabu.ru)
+- [Bluesky](https://bsky.app)
+- [Hacker News](https://news.ycombinator.com)
+- [Habr](https://habr.com) (hub and user article lists)
+- [Substack](https://substack.com) (`*.substack.com`; custom-domain publications via `SubstackSkraper` directly)
+- [Rutube](https://rutube.ru) (channels; video resolves to an HLS m3u8 playlist)
+- [Dzen](https://dzen.ru) (channels; video is not resolved)
+- [LinkedIn](https://www.linkedin.com) (public company and profile pages, no pagination; auth wall yields no data)
+- [Weibo](https://weibo.com) (user timelines via m.weibo.cn; anonymous visitor cookies are obtained at runtime; anonymous access yields only the first page, ~10 posts)
+- [Mastodon](https://joinmastodon.org) (any instance)
+- [SoundCloud](https://soundcloud.com) (user tracks; `client_id` is discovered at runtime; audio resolves to a progressive mp3 or HLS stream, `SNIP` tracks are 30 s previews)
+- RSS / Atom feeds (any site)
 
 # A note on proxies
 
@@ -164,6 +175,17 @@ As mentioned before, the provider implementation list is:
 - [VkSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/vk/VkSkraper.kt)
 - [OdnoklassnikiSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/odnoklassniki/OdnoklassnikiSkraper.kt)
 - [PikabuSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/pikabu/PikabuSkraper.kt)
+- [BlueskySkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/bluesky/BlueskySkraper.kt)
+- [HackerNewsSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/hackernews/HackerNewsSkraper.kt)
+- [SubstackSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/substack/SubstackSkraper.kt)
+- [RutubeSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rutube/RutubeSkraper.kt)
+- [MastodonSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/mastodon/MastodonSkraper.kt)
+- [LinkedinSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/linkedin/LinkedinSkraper.kt)
+- [WeiboSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/weibo/WeiboSkraper.kt)
+- [HabrSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/habr/HabrSkraper.kt)
+- [DzenSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/dzen/DzenSkraper.kt)
+- [SoundCloudSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/soundcloud/SoundCloudSkraper.kt)
+- [RssSkraper](skrapers/src/main/kotlin/ru/sokomishalov/skraper/provider/rss/RssSkraper.kt)
 
 After that usage as simple as is:
 

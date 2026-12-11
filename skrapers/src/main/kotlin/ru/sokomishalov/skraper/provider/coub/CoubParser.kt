@@ -16,19 +16,14 @@
 package ru.sokomishalov.skraper.provider.coub
 
 import com.fasterxml.jackson.databind.JsonNode
-import org.jsoup.nodes.Document
-import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByClass
-import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByTag
 import ru.sokomishalov.skraper.internal.number.div
-import ru.sokomishalov.skraper.internal.parse.openGraph
-import ru.sokomishalov.skraper.internal.parse.parseCompactCount
 import ru.sokomishalov.skraper.internal.serialization.*
 import ru.sokomishalov.skraper.model.*
 import java.time.Duration
 import java.time.Instant
 
 /**
- * Pure mapping of Coub channel timeline JSON (`/api/v2/timeline/channel/<name>`) and channel pages to skraper models.
+ * Pure mapping of Coub channel timeline JSON (`/api/v2/timeline/channel/<name>`) and channel JSON to skraper models.
  */
 internal object CoubParser {
 
@@ -38,18 +33,39 @@ internal object CoubParser {
         return timeline?.get("coubs")?.toList().orEmpty().map { it.toPost() }
     }
 
-    fun parsePageInfo(document: Document?): PageInfo? {
-        if (document == null) return null
-        val og = document.openGraph()
+    /**
+     * Page info from the `/api/v2/channels/<name>` JSON.
+     */
+    fun parsePageInfo(channel: JsonNode?): PageInfo? {
+        if (channel == null) return null
+        val nick = channel.getString("permalink")?.takeIf { it.isNotBlank() } ?: return null
 
         return PageInfo(
-            nick = og["url"]?.removeSuffix("/")?.substringAfterLast("/"),
-            name = og["title"],
-            description = og["description"]?.split(".")?.lastOrNull()?.removePrefix(" ")?.takeIf { it.isNotBlank() },
-            avatar = og["image"]?.toImage(),
+            nick = nick,
+            name = channel.getString("title")?.takeIf { it.isNotBlank() } ?: nick,
+            description = channel.getString("description")?.takeIf { it.isNotBlank() },
+            avatar = channel.getString("avatar_versions.template")?.replace("%{version}", "medium")?.toImage(),
             statistics = PageStatistics(
-                followers = document.getFirstElementByClass("follows-counter")?.getFirstElementByTag("span")?.text()?.parseCompactCount()?.toInt(),
+                posts = channel.getInt("simple_coubs_count"),
+                followers = channel.getInt("followers_count"),
+                following = channel.getInt("following_count"),
             )
+        )
+    }
+
+    /**
+     * The direct CDN video of a `/api/v2/coubs/<permalink>` response, null when it has no playable file.
+     */
+    fun parseVideo(coub: JsonNode?): Video? {
+        return coub?.toVideo()?.takeIf { it.url.isNotBlank() }
+    }
+
+    private fun JsonNode.toVideo(): Video {
+        return Video(
+            url = getByPath("file_versions.html5.video")?.getFirstByPath("higher", "high", "med", "low")?.getString("url").orEmpty(),
+            aspectRatio = get("size")?.toList()?.let { it.getOrNull(0)?.asInt() / it.getOrNull(1)?.asInt() },
+            duration = getLong("duration")?.let { Duration.ofSeconds(it) },
+            thumbnail = getString("picture")?.toImage()
         )
     }
 
@@ -66,14 +82,7 @@ internal object CoubParser {
                 comments = getInt("comments_count"),
                 reposts = getInt("recoubs_count"),
             ),
-            media = listOf(
-                Video(
-                    url = getByPath("file_versions.html5.video")?.getFirstByPath("higher", "high", "med", "low")?.getString("url").orEmpty(),
-                    aspectRatio = get("size").toList().let { it.getOrNull(0)?.asInt() / it.getOrNull(1)?.asInt() },
-                    duration = getLong("duration")?.let { Duration.ofSeconds(it) },
-                    thumbnail = getString("picture")?.toImage()
-                )
-            ),
+            media = listOf(toVideo()),
             url = permalink?.let { "$BASE_URL/view/$it" },
             author = channel?.let {
                 Author(

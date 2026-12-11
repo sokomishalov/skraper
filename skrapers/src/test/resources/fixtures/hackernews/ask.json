@@ -1,0 +1,63 @@
+{
+ "exhaustive": {
+  "nbHits": false,
+  "typo": true
+ },
+ "exhaustiveNbHits": false,
+ "exhaustiveTypo": true,
+ "hits": [
+  {
+   "_tags": [
+    "story",
+    "author_SimingtonFCC",
+    "story_37392676",
+    "ask_hn"
+   ],
+   "author": "SimingtonFCC",
+   "created_at": "2023-09-05T15:07:21Z",
+   "created_at_i": 1693926441,
+   "num_comments": 925,
+   "objectID": "37392676",
+   "points": 3387,
+   "story_id": 37392676,
+   "story_text": "Hi everyone, I\u2019m FCC Commissioner Nathan Simington, and I\u2019m here to discuss security updates for IoT devices and how you can make a difference by filing comments with the FCC.<p>As you know, serious vulnerabilities are common in IoT, and it often takes too long for these to be patched on end-user de",
+   "title": "Ask HN: I\u2019m an FCC Commissioner proposing regulation of IoT security updates",
+   "updated_at": "2026-10-01T17:01:46Z"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_zachrip",
+    "story_22918980",
+    "ask_hn"
+   ],
+   "author": "zachrip",
+   "created_at": "2020-04-19T21:33:46Z",
+   "created_at_i": 1587332026,
+   "num_comments": 473,
+   "objectID": "22918980",
+   "points": 3270,
+   "story_id": 22918980,
+   "story_text": "I&#x27;m a 24 y&#x2F;o full stack engineer (I know some of you are rolling your eyes right now, just highlighting that I have experience on frontend apps as well as backend architecture). I&#x27;ve been working professionally for ~7 years building mostly javascript projects but also some PHP. Two ye",
+   "title": "Ask HN: I'm a software engineer going blind, how should I prepare?",
+   "updated_at": "2026-10-01T17:01:01Z"
+  }
+ ],
+ "hitsPerPage": 2,
+ "nbHits": 2279332,
+ "nbPages": 500,
+ "page": 0,
+ "params": "tags=ask_hn&hitsPerPage=2&advancedSyntax=true&analyticsTags=backend",
+ "processingTimeMS": 1,
+ "processingTimingsMS": {
+  "_request": {
+   "roundTrip": 17
+  },
+  "fetch": {
+   "scanning": 2
+  },
+  "total": 1
+ },
+ "query": "",
+ "serverTimeMS": 2
+}

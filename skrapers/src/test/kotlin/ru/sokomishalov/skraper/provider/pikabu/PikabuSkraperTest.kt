@@ -15,11 +15,13 @@
  */
 package ru.sokomishalov.skraper.provider.pikabu
 
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Video
 import ru.sokomishalov.skraper.provider.AbstractSkraperTest
 
+@Disabled("Pikabu serves a DDoS-Guard JS challenge to non-browser clients: observed HTTP 403 \"Checking your browser before accessing\" on pikabu.ru, m.pikabu.ru (301 -> pikabu.ru), /xmlfeeds.php and /robots.txt for browser, Googlebot and curl User-Agents; no anonymous path without solving the challenge")
 class PikabuSkraperTest : AbstractSkraperTest() {
     override val skraper = PikabuSkraper(client = client)
     private val username: String = "admin"
