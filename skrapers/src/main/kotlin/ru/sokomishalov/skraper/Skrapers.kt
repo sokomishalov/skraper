@@ -62,6 +62,7 @@ import ru.sokomishalov.skraper.provider.twitch.TwitchSkraper
 import ru.sokomishalov.skraper.provider.twitter.TwitterSkraper
 import ru.sokomishalov.skraper.provider.vimeo.VimeoSkraper
 import ru.sokomishalov.skraper.provider.vk.VkSkraper
+import ru.sokomishalov.skraper.provider.weibo.WeiboSkraper
 import ru.sokomishalov.skraper.provider.youtube.YoutubeSkraper
 import java.io.File
 import java.util.*
@@ -313,6 +314,7 @@ object Skrapers {
             RutubeSkraper(client),
             LinkedinSkraper(client),
             SoundCloudSkraper(client),
+            WeiboSkraper(client),
             MastodonSkraper(client),
             RssSkraper(client),
         )
