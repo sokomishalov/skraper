@@ -27,4 +27,13 @@ class ModelExtensionsTest {
 
         assertEquals("https://www.youtube.com/user/VineAholic?gl=En&hl=en", res)
     }
+
+    @Test
+    fun `Post and PageInfo keep positional construction`() {
+        val post = Post("1", "t")
+        assertEquals(null, post.url)
+        assertEquals(null, post.author)
+        assertEquals(null, PageInfo(nick = "n").url)
+        assertEquals("x", Author(nick = "x").name)
+    }
 }

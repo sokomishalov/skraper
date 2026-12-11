@@ -23,6 +23,7 @@ package ru.sokomishalov.skraper.model
  * @property statistics page stats
  * @property avatar avatar image
  * @property cover cover image
+ * @property url canonical page url
  */
 data class PageInfo(
     val nick: String? = null,
@@ -30,7 +31,8 @@ data class PageInfo(
     val description: String? = null,
     val statistics: PageStatistics? = null,
     val avatar: Image? = null,
-    val cover: Image? = null
+    val cover: Image? = null,
+    val url: String? = null
 )
 
 
