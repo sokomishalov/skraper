@@ -23,37 +23,27 @@ import ru.sokomishalov.skraper.provider.AbstractSkraperTest
 /**
  * @author sokomishalov
  */
-@Disabled("Facebook requires authentication, serves login wall to bots")
 class FacebookSkraperTest : AbstractSkraperTest() {
     override val skraper = FacebookSkraper(client = client)
     private val community: String = "NASA"
-    private val username: String = "zuck"
 
     @Test
-    fun `Check community posts`() {
+    fun `Check page posts`() {
         assertPosts { skraper.getCommunityPosts(community = community) }
     }
 
     @Test
-    fun `Check community page info`() {
+    fun `Check page info`() {
         assertPageInfo { skraper.getCommunityInfo(community = community) }
     }
 
-    @Test
-    fun `Check user posts`() {
-        assertPosts { skraper.getUserPosts(username = username) }
-    }
-
-    @Test
-    fun `Check user page info`() {
-        assertPageInfo { skraper.getUserInfo(username = username) }
-    }
-
+    @Disabled("Facebook video pages are served behind a login wall")
     @Test
     fun `Check media resolving`() {
         assertMediaResolved(Video("https://www.facebook.com/UKGuff/videos/216184746137024/"))
     }
 
+    @Disabled("Facebook video pages are served behind a login wall")
     @Test
     fun `Check media downloading`() {
         assertMediaDownloaded(Video("https://www.facebook.com/ShortVideoClips/videos/10153369665000012/"))

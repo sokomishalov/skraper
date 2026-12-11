@@ -15,34 +15,31 @@
  */
 package ru.sokomishalov.skraper.provider.facebook
 
-import com.fasterxml.jackson.databind.JsonNode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
 import ru.sokomishalov.skraper.Skraper
 import ru.sokomishalov.skraper.Skrapers
-import ru.sokomishalov.skraper.client.*
-import ru.sokomishalov.skraper.internal.consts.DEFAULT_HEADERS
+import ru.sokomishalov.skraper.client.HttpRequest
+import ru.sokomishalov.skraper.client.SkraperClient
+import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
+import ru.sokomishalov.skraper.client.fetchString
+import ru.sokomishalov.skraper.internal.consts.ACCEPT_LANGUAGE_HEADER
+import ru.sokomishalov.skraper.internal.consts.DEFAULT_ACCEPT_LANGUAGE_HEADER
 import ru.sokomishalov.skraper.internal.consts.USER_AGENT_HEADER
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
-import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByAttributeValue
-import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByClass
-import ru.sokomishalov.skraper.internal.jsoup.getFirstElementByTag
-import ru.sokomishalov.skraper.internal.jsoup.getMetaPropertyMap
 import ru.sokomishalov.skraper.internal.net.host
-import ru.sokomishalov.skraper.internal.number.div
-import ru.sokomishalov.skraper.internal.serialization.getDouble
-import ru.sokomishalov.skraper.internal.serialization.getLong
-import ru.sokomishalov.skraper.internal.serialization.getString
-import ru.sokomishalov.skraper.internal.serialization.readJsonNodes
-import ru.sokomishalov.skraper.internal.string.unescapeJson
-import ru.sokomishalov.skraper.model.*
-import java.time.Instant
-
+import ru.sokomishalov.skraper.model.Media
+import ru.sokomishalov.skraper.model.PageInfo
+import ru.sokomishalov.skraper.model.Post
+import ru.sokomishalov.skraper.model.buildFullURL
 
 /**
+ * Facebook via the logged-out public page html (`https://www.facebook.com/<page>`).
+ *
+ * Facebook serves a logged-out visitor only the page header and the latest story, so [getPosts] yields
+ * at most that one post. Pagination would need Facebook's anonymous GraphQL feed endpoint, whose doc id
+ * and tokens are not verified, so it is intentionally not implemented.
+ *
  * @author sokomishalov
  */
 open class FacebookSkraper @JvmOverloads constructor(
@@ -50,53 +47,12 @@ open class FacebookSkraper @JvmOverloads constructor(
 ) : Skraper {
 
     override fun getPosts(path: String): Flow<Post> = flow {
-        var nextPath = path
-        while (true) {
-            val fetchResult = client.fetchString(
-                HttpRequest(
-                    url = MOBILE_BASE_URL.buildFullURL(path = nextPath),
-                    headers = DEFAULT_HEADERS.plus(USER_AGENT_HEADER to USER_AGENT)
-                )
-            ) ?: break
-
-            val (document, nextPage) = fetchResult.extractDocumentAndNextPage()
-            val rawPosts = document?.getElementsByTag("article").orEmpty()
-            if (rawPosts.isEmpty() && nextPage.isNullOrBlank()) break
-
-            emitBatch(rawPosts) {
-                val dataFt = attr("data-ft").readJsonNodes()
-
-                Post(
-                    id = dataFt.extractPostId() ?: extractFallbackPostId(),
-                    text = extractPostText(),
-                    publishedAt = dataFt.extractPostPublishedAt(),
-                    statistics = PostStatistics(
-                        likes = extractPostLikes(),
-                        comments = extractPostCommentsCount(),
-                    ),
-                    media = extractPostMedia()
-                )
-            }
-
-            nextPath = nextPage ?: break
-        }
+        val html = fetchPage(path) ?: return@flow
+        emitBatch(FacebookParser.parsePosts(html)) { this }
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
-        val aboutPath = path.substringBefore("/posts")
-
-        val page = client.fetchDocument(HttpRequest(url = BASE_URL.buildFullURL(path = aboutPath)))
-
-        return page?.run {
-            val metadata = getMetaPropertyMap()
-
-            PageInfo(
-                nick = metadata["og:url"]?.removeSuffix("/")?.substringAfterLast("/"),
-                name = metadata["og:title"],
-                description = metadata["og:description"]?.split(".")?.lastOrNull()?.removePrefix(" ")?.takeIf { it.isNotBlank() },
-                avatar = metadata["og:image"]?.toImage()
-            )
-        }
+        return fetchPage(path)?.let { FacebookParser.parsePageInfo(it) }
     }
 
     override fun supports(url: String): Boolean {
@@ -107,106 +63,28 @@ open class FacebookSkraper @JvmOverloads constructor(
         return client.fetchOpenGraphMedia(media)
     }
 
-    private fun String.extractDocumentAndNextPage(): Pair<Document?, String?> {
-        return when {
-            startsWith("for (;;);") -> {
-                val nextPath = "/page_content[^\"]+\""
-                    .toRegex()
-                    .find(this)
-                    ?.groupValues
-                    ?.firstOrNull()
-                    ?.substringBeforeLast("\\\"")
-                    ?.unescapeJson()
-                    ?.unescapeJson()
-
-                val doc = substringAfter("for (;;);")
-                    .readJsonNodes()
-                    ?.getString("payload.actions.0.html")
-                    ?.let { Jsoup.parse(it) }
-
-                doc to nextPath
-            }
-            else -> {
-                val nextPath = "/page_content[^\"]+\""
-                    .toRegex()
-                    .find(this)
-                    ?.groupValues
-                    ?.firstOrNull()
-                    ?.substringBeforeLast("\"")
-
-                val doc = Jsoup.parse(this)
-
-                doc to nextPath
-            }
-        }
-    }
-
-    private fun JsonNode?.extractPostId(): String? {
-        return this?.getString("top_level_post_id")
-    }
-
-    private fun Element.extractFallbackPostId(): String {
-        return getElementsByTag("a")
-            .mapNotNull { it.attr("href") }
-            .find { it.startsWith("/story.php") }
-            ?.substringAfter("story.php?story_fbid=")
-            ?.substringBefore("&")
-            .orEmpty()
-    }
-
-    private fun Element.extractPostText(): String {
-        return getElementsByTag("p").joinToString(separator = "\n\n") { it.wholeText() }
-    }
-
-    private fun JsonNode?.extractPostPublishedAt(): Instant? {
-        return this?.get("page_insights")?.firstOrNull()?.getLong("post_context.publish_time")?.let { Instant.ofEpochSecond(it) }
-    }
-
-    private fun Element.extractPostLikes(): Int? {
-        return getFirstElementByClass("like_def")?.wholeText()?.substringAfterLast(":")?.trim()?.toIntOrNull()
-    }
-
-    private fun Element.extractPostCommentsCount(): Int? {
-        return getFirstElementByClass("cmt_def")?.wholeText()?.substringAfterLast(":")?.trim()?.toIntOrNull()
-    }
-
-    private fun Element.extractPostMedia(): List<Media> {
-        val nativeVideoNode = getFirstElementByAttributeValue("data-sigil", "inlineVideo")
-        return when {
-            nativeVideoNode != null -> {
-                val dataStore = nativeVideoNode.attr("data-store").readJsonNodes()
-                listOf(
-                    Video(
-                        url = dataStore?.getString("src").orEmpty(),
-                        aspectRatio = dataStore?.getDouble("width") / dataStore?.getDouble("height")
-                    )
-                )
-            }
-            else -> {
-                val links = getElementsByTag("a").drop(1)
-                links.mapNotNull { node ->
-                    val imgNode = node.getFirstElementByTag("img")
-
-                    when {
-                        node.hasClass("touchable") -> Video(
-                            url = node?.attr("href").orEmpty(),
-                        )
-                        imgNode != null -> with(imgNode) {
-                            Image(
-                                url = attr("src"),
-                                aspectRatio = attr("width").toDoubleOrNull() / attr("height").toDoubleOrNull()
-                            )
-                        }
-                        else -> null
-                    }
-                }
-            }
-        }
+    private suspend fun fetchPage(path: String): String? {
+        val pagePath = path.substringBefore("/posts")
+        return client.fetchString(HttpRequest(url = WWW_BASE_URL.buildFullURL(path = pagePath), headers = NAVIGATION_HEADERS))
     }
 
     companion object {
         const val BASE_URL = "https://facebook.com"
         const val MOBILE_BASE_URL = "https://m.facebook.com"
-        const val USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 13_1) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.1 Safari/605.1.15"
+        const val USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+        private const val WWW_BASE_URL = "https://www.facebook.com"
+
+        // The logged-out page is only served for a full browser navigation request.
+        private val NAVIGATION_HEADERS = mapOf(
+            USER_AGENT_HEADER to USER_AGENT,
+            ACCEPT_LANGUAGE_HEADER to DEFAULT_ACCEPT_LANGUAGE_HEADER,
+            "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+            "Sec-Fetch-Mode" to "navigate",
+            "Sec-Fetch-Dest" to "document",
+            "Sec-Fetch-Site" to "none",
+            "Sec-Fetch-User" to "?1",
+            "Upgrade-Insecure-Requests" to "1",
+        )
     }
 }
