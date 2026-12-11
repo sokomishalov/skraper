@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Atom Feed</title>
+  <subtitle>Atom sub</subtitle>
+  <link rel="self" href="https://example.com/feed.xml"/>
+  <link rel="alternate" href="https://example.com/"/>
+  <logo>https://example.com/atom-logo.png</logo>
+  <entry>
+    <id>tag:example.com,2025:1</id>
+    <title>Atom entry</title>
+    <link rel="replies" href="https://example.com/e1/comments"/>
+    <link rel="alternate" href="https://example.com/e1"/>
+    <published>2025-06-10T04:00:00Z</published>
+    <updated>2025-06-11T04:00:00Z</updated>
+    <author><name>Bob</name></author>
+    <content type="html">&lt;p&gt;Body&lt;/p&gt;</content>
+    <media:thumbnail url="https://example.com/t.jpg"/>
+  </entry>
+  <entry>
+    <id>tag:example.com,2025:2</id>
+    <title>No published</title>
+    <link href="https://example.com/e2"/>
+    <updated>2025-07-01T12:30:00+02:00</updated>
+    <summary>Sum</summary>
+  </entry>
+</feed>
