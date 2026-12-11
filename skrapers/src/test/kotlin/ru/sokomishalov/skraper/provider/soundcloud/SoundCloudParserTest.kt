@@ -43,7 +43,7 @@ class SoundCloudParserTest {
         assertEquals("flume", first.author?.nick)
         assertEquals("Flume", first.author?.name)
         assertEquals("https://soundcloud.com/flume", first.author?.url)
-        assertEquals(Audio("https://soundcloud.com/flume/all-of-the-worlds", Duration.ofMillis(30000)), first.media.single())
+        assertEquals(Audio("https://soundcloud.com/flume/all-of-the-worlds", Duration.ofMillis(125780)), first.media.single())
     }
 
     @Test
@@ -60,7 +60,7 @@ class SoundCloudParserTest {
         assertEquals(2976616L, SoundCloudParser.parseUserId(json))
         assertEquals("flume", info.nick)
         assertEquals("Flume", info.name)
-        assertEquals("Management: flume@threesixzero.com", info.description)
+        assertEquals("Management: MANAGEMENT_EMAIL", info.description)
         assertEquals(2229350, info.statistics?.followers)
         assertEquals(202, info.statistics?.following)
         assertEquals(412, info.statistics?.posts)

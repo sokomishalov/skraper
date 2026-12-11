@@ -38,7 +38,7 @@ import java.time.Duration
  * SoundCloud users through the anonymous api-v2.
  *
  * The api needs a `client_id` which is not a secret but rotates: it is discovered from the javascript bundles of the web app,
- * cached for 12 hours and rediscovered once when the api answers 401/403.
+ * cached for 12 hours and rediscovered once when an api call fails (401/403 or any other non-cancellation failure, via the shared retry-on-stale helper).
  *
  * Paths are `/<user>` (or a full soundcloud url of the user or of one of his tracks).
  * [resolve] turns an [Audio] with a track url into its progressive mp3 (or hls) stream url; `SNIP` tracks stream a 30 seconds preview.
@@ -92,7 +92,7 @@ open class SoundCloudSkraper @JvmOverloads constructor(
     }
 
     /**
-     * GET of an api url with the cached `client_id` appended; 401/403 drop the id, rediscover it and repeat the request once.
+     * GET of an api url with the cached `client_id` appended; 401/403 (or any other failure) drop the id, rediscover it and repeat the request once.
      * Other non-2xx statuses give `null`.
      */
     private suspend fun api(url: String): String? {
@@ -110,8 +110,14 @@ open class SoundCloudSkraper @JvmOverloads constructor(
         val home = client.request(HttpRequest(url = "$WEB_URL/")).body?.toString(Charsets.UTF_8).orEmpty()
         // the id lives in the later bundles: try them first
         for (script in SoundCloudParser.parseScriptUrls(home).asReversed()) {
-            val body = client.request(HttpRequest(url = script)).body?.toString(Charsets.UTF_8) ?: continue
-            SoundCloudParser.parseClientId(body)?.let { return it }
+            try {
+                val body = client.request(HttpRequest(url = script)).body?.toString(Charsets.UTF_8) ?: continue
+                SoundCloudParser.parseClientId(body)?.let { return it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
         }
         error("SoundCloud client_id was not found in the web app bundles")
     }

@@ -312,8 +312,8 @@ object Skrapers {
             DzenSkraper(client),
             RutubeSkraper(client),
             LinkedinSkraper(client),
-            MastodonSkraper(client),
             SoundCloudSkraper(client),
+            MastodonSkraper(client),
             RssSkraper(client),
         )
 

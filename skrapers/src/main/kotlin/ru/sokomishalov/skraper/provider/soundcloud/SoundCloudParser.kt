@@ -106,7 +106,7 @@ internal object SoundCloudParser {
                 comments = track.getInt("comment_count"),
                 views = track.getInt("playback_count"),
             ),
-            media = listOfNotNull(url?.let { Audio(it, track.getLong("duration")?.let { ms -> Duration.ofMillis(ms) }) }),
+            media = listOfNotNull(url?.let { Audio(it, (track.getLong("full_duration") ?: track.getLong("duration"))?.let { ms -> Duration.ofMillis(ms) }) }),
             url = url,
             author = user?.text("permalink")?.let { nick ->
                 Author(nick = nick, name = user.text("username") ?: nick, url = user.text("permalink_url"), avatar = user.text("avatar_url")?.let { Image(it) })
