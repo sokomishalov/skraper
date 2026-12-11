@@ -40,6 +40,10 @@ import ru.sokomishalov.skraper.model.buildFullURL
  * at most that one post. Pagination would need Facebook's anonymous GraphQL feed endpoint, whose doc id
  * and tokens are not verified, so it is intentionally not implemented.
  *
+ * Post extraction takes the text from each story anchor (`post_id` + `creation_time`) up to the next
+ * different story, so it relies on that relay-store ordering. Page info parses English-locale phrases
+ * ("followers", "talking about this."), hence the `Accept-Language: en-US` header.
+ *
  * @author sokomishalov
  */
 open class FacebookSkraper @JvmOverloads constructor(
@@ -60,7 +64,7 @@ open class FacebookSkraper @JvmOverloads constructor(
     }
 
     override suspend fun resolve(media: Media): Media {
-        return client.fetchOpenGraphMedia(media)
+        return client.fetchOpenGraphMedia(media, HttpRequest(url = media.url, headers = NAVIGATION_HEADERS))
     }
 
     private suspend fun fetchPage(path: String): String? {
@@ -70,6 +74,7 @@ open class FacebookSkraper @JvmOverloads constructor(
 
     companion object {
         const val BASE_URL = "https://facebook.com"
+        @Deprecated("The mobile site is no longer used; pages are read from www.facebook.com")
         const val MOBILE_BASE_URL = "https://m.facebook.com"
         const val USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 

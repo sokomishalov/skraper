@@ -26,6 +26,7 @@ import ru.sokomishalov.skraper.provider.AbstractSkraperTest
 class FacebookSkraperTest : AbstractSkraperTest() {
     override val skraper = FacebookSkraper(client = client)
     private val community: String = "NASA"
+    private val username: String = "zuck"
 
     @Test
     fun `Check page posts`() {
@@ -37,13 +38,22 @@ class FacebookSkraperTest : AbstractSkraperTest() {
         assertPageInfo { skraper.getCommunityInfo(community = community) }
     }
 
-    @Disabled("Facebook video pages are served behind a login wall")
+    @Test
+    fun `Check user posts`() {
+        assertPosts { skraper.getUserPosts(username = username) }
+    }
+
+    @Test
+    fun `Check user info`() {
+        assertPageInfo { skraper.getUserInfo(username = username) }
+    }
+
+    @Disabled("Observed 2026-12-11: video page returns 200 without og:video under navigation headers, so resolve() returns the media unchanged (assertion: resolved url equals original url)")
     @Test
     fun `Check media resolving`() {
         assertMediaResolved(Video("https://www.facebook.com/UKGuff/videos/216184746137024/"))
     }
 
-    @Disabled("Facebook video pages are served behind a login wall")
     @Test
     fun `Check media downloading`() {
         assertMediaDownloaded(Video("https://www.facebook.com/ShortVideoClips/videos/10153369665000012/"))
