@@ -1,0 +1,18 @@
+{
+ "id": 241262,
+ "name": "Casey Newton",
+ "handle": "platformer",
+ "photo_url": "https://substack-post-media.s3.amazonaws.com/public/images/8a6ee2c2-52ed-4f9b-a701-e3467774d7f0_917x1297.png",
+ "bio": "Casey Newton is the founder and editor of Platformer, a publication about the intersection of tech and democracy. Prior to founding Platformer in October 2020, Newton was the longtime Silicon Valley editor of The Verge.",
+ "profile_set_up_at": "2021-04-22T18:51:48.648Z",
+ "publicationUsers": [
+  {
+   "is_primary": true,
+   "publication": {
+    "subdomain": "platformer",
+    "custom_domain": "www.platformer.news",
+    "name": "Platformer"
+   }
+  }
+ ]
+}

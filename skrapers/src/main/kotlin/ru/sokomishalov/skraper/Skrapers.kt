@@ -47,6 +47,7 @@ import ru.sokomishalov.skraper.provider.odnoklassniki.OdnoklassnikiSkraper
 import ru.sokomishalov.skraper.provider.pikabu.PikabuSkraper
 import ru.sokomishalov.skraper.provider.pinterest.PinterestSkraper
 import ru.sokomishalov.skraper.provider.rss.RssSkraper
+import ru.sokomishalov.skraper.provider.substack.SubstackSkraper
 import ru.sokomishalov.skraper.provider.reddit.RedditSkraper
 import ru.sokomishalov.skraper.provider.telegram.TelegramSkraper
 import ru.sokomishalov.skraper.provider.tiktok.TikTokSkraper
@@ -300,6 +301,7 @@ object Skrapers {
             // new host-specific providers go here; MastodonSkraper and RssSkraper (domain-less, shape-based supports()) must stay the LAST two
             BlueskySkraper(client),
             HackerNewsSkraper(client),
+            SubstackSkraper(client),
             RssSkraper(client),
         )
 
