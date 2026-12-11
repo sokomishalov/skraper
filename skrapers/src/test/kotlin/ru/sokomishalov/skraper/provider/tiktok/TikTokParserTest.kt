@@ -33,6 +33,7 @@ class TikTokParserTest {
         val posts = TikTokParser.parsePosts(embed, "nasa")
 
         assertEquals(11, posts.size)
+        assertTrue(posts.all { !it.url.isNullOrBlank() && !it.author?.nick.isNullOrBlank() })
         val first = posts.first()
         assertEquals("7665075736742530317", first.id)
         assertEquals("Something big just landed on TikTok.", first.text)
@@ -66,5 +67,16 @@ class TikTokParserTest {
         assertTrue(TikTokParser.parsePosts(embed, "someoneelse").isEmpty())
         assertNull(TikTokParser.parsePageInfo(embed, "someoneelse"))
         assertTrue(TikTokParser.parsePosts(null, "nasa").isEmpty())
+    }
+
+    @Test
+    fun `item without playAddr falls back to the post page url`() {
+        val html = """<script id="__FRONTITY_CONNECT_STATE__" type="application/json">
+            {"source":{"data":{"/embed/@bob":{"videoList":[{"id":"7665075736742530317","desc":"x","width":720,"height":1280}]}}}}
+            </script>"""
+
+        val video = TikTokParser.parsePosts(Jsoup.parse(html), "bob").single().media.single()
+
+        assertEquals("https://www.tiktok.com/@bob/video/7665075736742530317", video.url)
     }
 }

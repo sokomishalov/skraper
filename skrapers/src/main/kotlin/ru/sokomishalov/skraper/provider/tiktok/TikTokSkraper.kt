@@ -35,11 +35,13 @@ class TikTokSkraper @JvmOverloads constructor(
 
     override fun getPosts(path: String): Flow<Post> = flow {
         val username = path.toUsername()
+        if (username.isEmpty()) return@flow
         emitBatch(TikTokParser.parsePosts(fetchEmbed(username), username)) { this }
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
         val username = path.toUsername()
+        if (username.isEmpty()) return null
         return TikTokParser.parsePageInfo(fetchEmbed(username), username)
     }
 
@@ -49,7 +51,8 @@ class TikTokSkraper @JvmOverloads constructor(
 
     override suspend fun resolve(media: Media): Media {
         return when (media) {
-            is Video -> client.fetchOpenGraphMedia(media)
+            // direct CDN urls (embed playAddr) are already resolved; only tiktok.com pages are opened
+            is Video -> if (supports(media.url)) client.fetchOpenGraphMedia(media, HttpRequest(url = media.url, headers = HEADERS)) else media
             else -> media
         }
     }
@@ -64,7 +67,8 @@ class TikTokSkraper @JvmOverloads constructor(
     }
 
     private fun String.toUsername(): String {
-        return substringBefore("?").trim('/').removePrefix("@").substringBefore("/")
+        val clean = substringBefore("?").trim('/')
+        return if (clean.startsWith("@")) clean.removePrefix("@").substringBefore("/") else ""
     }
 
     companion object {

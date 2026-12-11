@@ -15,12 +15,15 @@
  */
 package ru.sokomishalov.skraper.provider.tiktok
 
-import org.junit.jupiter.api.Disabled
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.client.okhttp.OkHttpSkraperClient
 import ru.sokomishalov.skraper.model.Video
 import ru.sokomishalov.skraper.provider.AbstractSkraperTest
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class TikTokSkraperTest : AbstractSkraperTest() {
     override val client: SkraperClient = OkHttpSkraperClient()
@@ -37,15 +40,22 @@ class TikTokSkraperTest : AbstractSkraperTest() {
         assertPageInfo{ skraper.getUserInfo(username = username) }
     }
 
-    @Disabled("Video pages are bot-protected; embed exposes direct playAddr instead")
     @Test
-    fun `Check media resolving`() {
-        assertMediaResolved(Video("https://www.tiktok.com/@khaby.lame/video/7106204104237829382"))
+    fun `Check media resolving`() = runBlocking {
+        val video = firstDirectVideo()
+        assertTrue(skraper.supports("https://www.tiktok.com/@nasa"))
+        assertEquals(video, skraper.resolve(video), "Direct CDN video must be returned unchanged")
     }
 
-    @Disabled("Video pages are bot-protected; embed exposes direct playAddr instead")
     @Test
-    fun `Check media downloading`() {
-        assertMediaDownloaded(Video("https://www.tiktok.com/@khaby.lame/video/7106204104237829382"))
+    fun `Check media downloading`() = runBlocking {
+        assertMediaDownloaded(firstDirectVideo())
+    }
+
+    private suspend fun firstDirectVideo(): Video {
+        return skraper.getUserPosts(username = username).toList()
+            .flatMap { it.media }
+            .filterIsInstance<Video>()
+            .first { "tiktok.com" !in it.url.substringAfter("://").substringBefore("/") }
     }
 }
