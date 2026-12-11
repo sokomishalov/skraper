@@ -37,10 +37,17 @@ internal object BlueskyParser {
 
     const val WEB_URL: String = "https://bsky.app"
 
-    /** Posts of a `getAuthorFeed` (`feed[].post`) or `searchPosts` (`posts[]`) response. */
+    /**
+     * Posts of a `getAuthorFeed` (`feed[].post`) or `searchPosts` (`posts[]`) response.
+     * Feed items that are reposts (`reason` is `app.bsky.feed.defs#reasonRepost`) are skipped:
+     * only the account's own posts are returned. Replies are kept.
+     */
     fun parsePosts(json: String): List<Post> {
         val root = json.readJsonNodes() ?: return emptyList()
-        val posts = root["feed"]?.mapNotNull { it["post"] } ?: root["posts"]?.toList().orEmpty()
+        val posts = root["feed"]
+            ?.filterNot { it.getString("reason.\$type") == "app.bsky.feed.defs#reasonRepost" }
+            ?.mapNotNull { it["post"] }
+            ?: root["posts"]?.toList().orEmpty()
         return posts.mapNotNull { parsePost(it) }
     }
 

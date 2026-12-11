@@ -32,6 +32,7 @@ import ru.sokomishalov.skraper.model.buildFullURL
 /**
  * Bluesky via the anonymous AppView API: `public.api.bsky.app` for profiles and author feeds,
  * `api.bsky.app` for hashtag search (`public.api` answers 403 there).
+ * User posts are the account's own posts only (reposts are skipped; replies are kept).
  * Paths: `/profile/<handle>` and `/hashtag/<tag>`. Video media is an HLS playlist (m3u8).
  *
  * @author sokomishalov
@@ -56,21 +57,26 @@ open class BlueskySkraper @JvmOverloads constructor(
                 queryParams = params + mapOf("limit" to PAGE_SIZE, "cursor" to cursor)
             )
             val json = client.fetchString(HttpRequest(url = url)) ?: break
-            val posts = BlueskyParser.parsePosts(json)
-            emitBatch(posts) { this }
-            cursor = BlueskyParser.parseCursor(json)
-        } while (cursor != null && posts.isNotEmpty())
+            emitBatch(BlueskyParser.parsePosts(json)) { this }
+            // a page may hold only reposts (skipped), so paginate on the cursor, not on emitted posts
+            val next = BlueskyParser.parseCursor(json)
+            cursor = next?.takeIf { it != cursor }
+        } while (cursor != null)
     }
 
     override suspend fun getPageInfo(path: String): PageInfo? {
-        val handle = path.trim('/').split('/').let { if (it.firstOrNull() == "profile") it.getOrNull(1) else it.firstOrNull() }
-            ?.takeIf { it.isNotBlank() } ?: return null
+        val segments = path.trim('/').split('/')
+        val handle = when {
+            segments.firstOrNull() == "profile" -> segments.getOrNull(1)
+            segments.size == 1 && segments.first() !in setOf("hashtag", "profile") -> segments.first()
+            else -> null
+        }?.takeIf { it.isNotBlank() } ?: return null
         val url = PUBLIC_API_URL.buildFullURL(path = "/xrpc/app.bsky.actor.getProfile", queryParams = mapOf("actor" to handle))
         return client.fetchString(HttpRequest(url = url))?.let { BlueskyParser.parsePageInfo(it) }
     }
 
     override fun supports(url: String): Boolean {
-        return runCatching { url.host }.getOrNull()?.let { it == "bsky.app" || it.endsWith(".bsky.app") } == true
+        return runCatching { url.host.lowercase() }.getOrNull() in setOf("bsky.app", "www.bsky.app")
     }
 
     override suspend fun resolve(media: Media): Media = media

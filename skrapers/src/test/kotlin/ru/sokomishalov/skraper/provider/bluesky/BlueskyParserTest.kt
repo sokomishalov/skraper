@@ -33,7 +33,7 @@ class BlueskyParserTest {
     fun `parsePosts maps author feed`() {
         val posts = BlueskyParser.parsePosts(feed)
 
-        assertEquals(8, posts.size)
+        assertEquals(2, posts.size)
         val first = posts.first()
         assertEquals("3n4dlnvtgi22g", first.id)
         assertTrue(first.text.orEmpty().startsWith("v1.139.1 is live!"))
@@ -59,14 +59,22 @@ class BlueskyParserTest {
 
     @Test
     fun `parsePosts maps images and skips quotes`() {
-        val posts = BlueskyParser.parsePosts(feed)
-
+        val posts = BlueskyParser.parsePosts(feed.replace("app.bsky.feed.defs#reasonRepost", "x"))
         val images = posts.first { it.id == "3n46h5zlywc2y" }.media
         assertEquals(1, images.size)
         assertTrue((images.single() as Image).url.contains("feed_fullsize"))
         assertEquals(1.0, (images.single() as Image).aspectRatio!!, 0.001)
         assertTrue(posts.first { it.id == "3n46ds64z7k2a" }.media.isEmpty())
         assertTrue(posts.first { it.id == "3n4b6uxgjns2q" }.media.isEmpty())
+    }
+
+    @Test
+    fun `parsePosts skips reposts`() {
+        val posts = BlueskyParser.parsePosts(feed)
+
+        assertEquals(2, posts.size)
+        assertEquals(posts.size, posts.map { it.id }.toSet().size)
+        assertTrue(posts.all { it.author?.nick == "bsky.app" })
     }
 
     @Test
@@ -103,6 +111,10 @@ class BlueskyParserTest {
     fun `supports bsky hosts only`() {
         val skraper = BlueskySkraper()
         assertTrue(skraper.supports("https://bsky.app/profile/bsky.app"))
+        assertTrue(skraper.supports("https://www.bsky.app/profile/x"))
+        assertTrue(skraper.supports("https://BSKY.app/profile/x"))
+        assertTrue(!skraper.supports("https://api.bsky.app/xrpc/x"))
+        assertTrue(!skraper.supports("https://notbsky.app/profile/x"))
         assertTrue(!skraper.supports("https://example.com/profile/x"))
     }
 }
