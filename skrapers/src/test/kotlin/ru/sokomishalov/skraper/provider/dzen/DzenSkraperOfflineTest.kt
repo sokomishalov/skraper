@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import ru.sokomishalov.skraper.client.HttpRequest
@@ -28,6 +29,8 @@ import ru.sokomishalov.skraper.client.SkraperClient
 import ru.sokomishalov.skraper.fixture
 import ru.sokomishalov.skraper.model.Image
 import ru.sokomishalov.skraper.model.Video
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 
 class DzenSkraperOfflineTest {
 
@@ -93,5 +96,25 @@ class DzenSkraperOfflineTest {
 
         assertEquals("РБК", info?.name)
         assertEquals(1, client.requests.size)
+    }
+
+    private class FailingClient(private val error: Exception) : SkraperClient {
+        override suspend fun request(request: HttpRequest): HttpResponse = throw error
+    }
+
+    @Test
+    fun `client errors propagate instead of ending the feed silently`() {
+        val skraper = DzenSkraper(FailingClient(IOException("connection reset")))
+
+        assertThrows(IOException::class.java) { runBlocking { skraper.getPosts("/rbc.ru").toList() } }
+        assertThrows(IOException::class.java) { runBlocking { skraper.getPageInfo("/rbc.ru") } }
+    }
+
+    @Test
+    fun `cancellation propagates`() {
+        val skraper = DzenSkraper(FailingClient(CancellationException("cancelled")))
+
+        assertThrows(CancellationException::class.java) { runBlocking { skraper.getPosts("/rbc.ru").toList() } }
+        assertThrows(CancellationException::class.java) { runBlocking { skraper.getPageInfo("/rbc.ru") } }
     }
 }

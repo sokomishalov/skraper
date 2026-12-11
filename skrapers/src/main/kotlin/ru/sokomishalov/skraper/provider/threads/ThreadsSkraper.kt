@@ -158,7 +158,14 @@ open class ThreadsSkraper @JvmOverloads constructor(
     private suspend fun discoverSession(shell: String): Session {
         val lsd = ThreadsParser.parseLsd(shell) ?: throw DiscoveryException("Threads LSD token was not found in the profile page")
         for (bundle in ThreadsParser.parseBundleUrls(shell).takeLast(MAX_SCANNED_BUNDLES).asReversed()) {
-            val js = client.request(HttpRequest(url = bundle)).body?.toString(Charsets.UTF_8) ?: continue
+            // one unavailable bundle must not abort the discovery: skip it like an unrelated one
+            val js = try {
+                client.request(HttpRequest(url = bundle)).body?.toString(Charsets.UTF_8)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } ?: continue
             val operation = ThreadsParser.parseOperation(js, FEED_OPERATION) ?: continue
             val flags = LinkedHashMap(SEED_FLAGS)
             operation.flags.forEach { flags.putIfAbsent(it, false) }

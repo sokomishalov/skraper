@@ -28,6 +28,7 @@ import ru.sokomishalov.skraper.client.fetchOpenGraphMedia
 import ru.sokomishalov.skraper.internal.iterable.emitBatch
 import ru.sokomishalov.skraper.internal.net.urlHostMatches
 import ru.sokomishalov.skraper.model.*
+import java.net.URL
 
 open class OdnoklassnikiSkraper @JvmOverloads constructor(
     override val client: SkraperClient = Skrapers.client
@@ -46,9 +47,11 @@ open class OdnoklassnikiSkraper @JvmOverloads constructor(
     }
 
     override suspend fun resolve(media: Media): Media {
+        // direct cdn links (mycdn.me ...) are already resolved: only ok.ru pages are opened
+        if (!media.url.urlHostMatches(*HOSTS)) return media
         if (media is Video) {
             val page = try {
-                getPage(path = media.url.substringAfter("ok.ru"))
+                getPage(path = URL(media.url).file)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
