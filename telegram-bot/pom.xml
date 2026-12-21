@@ -14,7 +14,7 @@
     <version>${revision}</version>
 
     <properties>
-        <spring-boot.version>3.5.16</spring-boot.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
         <telegram-bots.version>10.4.0</telegram-bots.version>
         <logbook.version>3.12.3</logbook.version>
         <maven.deploy.skip>true</maven.deploy.skip>
