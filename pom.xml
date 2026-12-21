@@ -19,7 +19,7 @@
         <jackson.version>2.23.0</jackson.version>
         <jsoup.version>1.24.1</jsoup.version>
         <okhttp3.version>5.5.1</okhttp3.version>
-        <spring.version>6.2.19</spring.version>
+        <spring.version>7.1.1</spring.version>
         <ktor.version>3.6.2</ktor.version>
         <mcp-sdk.version>0.16.0</mcp-sdk.version>
         <sl4j.version>2.0.20</sl4j.version>
