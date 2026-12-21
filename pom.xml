@@ -16,7 +16,7 @@
         <kotlin.version>2.4.21</kotlin.version>
 
         <kotlinx-coroutines.version>1.11.0</kotlinx-coroutines.version>
-        <jackson.version>2.23.0</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
         <jsoup.version>1.24.1</jsoup.version>
         <okhttp3.version>5.5.1</okhttp3.version>
         <spring.version>6.2.19</spring.version>
